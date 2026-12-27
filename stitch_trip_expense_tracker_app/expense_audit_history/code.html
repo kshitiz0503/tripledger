@@ -1,0 +1,258 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Expense Audit History — Trip Expense &amp; Proof Tracker</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'confirmed': '#15803D',
+        'on-confirmed': '#FFFFFF',
+        'confirmed-container': '#DCFCE7',
+        'on-confirmed-container': '#14532D',
+        'pending': '#C2410C',
+        'on-pending': '#FFFFFF',
+        'pending-container': '#FFEDD5',
+        'on-pending-container': '#7C2D12',
+        'disputed': '#BA1A1A',
+        'on-disputed': '#FFFFFF',
+        'disputed-container': '#FFDAD6',
+        'on-disputed-container': '#93000A',
+        'light-primary': '#001229',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0F2744',
+        'light-on-primary-container': '#D4E3FF',
+        'light-secondary': '#0051D5',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DBE1FF',
+        'light-on-secondary-container': '#00174B',
+        'light-tertiary': '#324866',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#EBF1FF',
+        'light-on-tertiary-container': '#021C39',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F8F9FF',
+        'light-on-background': '#0B1C30',
+        'light-surface': '#F8F9FF',
+        'light-surface-dim': '#CBDBF5',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF4FF',
+        'light-surface-container': '#E5EEFF',
+        'light-surface-container-high': '#DCE9FF',
+        'light-surface-container-highest': '#D3E4FE',
+        'light-on-surface': '#0B1C30',
+        'light-surface-variant': '#E0E2EA',
+        'light-on-surface-variant': '#44474D',
+        'light-outline': '#74777E',
+        'light-outline-variant': '#C4C6CE',
+        'light-inverse-surface': '#213145',
+        'light-inverse-on-surface': '#EAF1FF',
+        'light-inverse-primary': '#B2C8ED',
+        'dark-primary': '#B2C8ED',
+        'dark-on-primary': '#1B314F',
+        'dark-primary-container': '#0F2744',
+        'dark-on-primary-container': '#D4E3FF',
+        'dark-secondary': '#B4C5FF',
+        'dark-on-secondary': '#002A78',
+        'dark-secondary-container': '#0053DB',
+        'dark-on-secondary-container': '#EEF0FF',
+        'dark-tertiary': '#97ACD0',
+        'dark-on-tertiary': '#021C39',
+        'dark-tertiary-container': '#1B314F',
+        'dark-on-tertiary-container': '#D4E3FF',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#031427',
+        'dark-on-background': '#D3E4FE',
+        'dark-surface': '#031427',
+        'dark-surface-dim': '#031427',
+        'dark-surface-bright': '#2A3A4F',
+        'dark-surface-container-lowest': '#000F21',
+        'dark-surface-container-low': '#0B1C30',
+        'dark-surface-container': '#102034',
+        'dark-surface-container-high': '#1B2B3F',
+        'dark-surface-container-highest': '#26364A',
+        'dark-on-surface': '#D3E4FE',
+        'dark-surface-variant': '#44474D',
+        'dark-on-surface-variant': '#C4C6CE',
+        'dark-outline': '#8E9198',
+        'dark-outline-variant': '#44474D',
+        'dark-inverse-surface': '#D3E4FE',
+        'dark-inverse-on-surface': '#213145',
+        'dark-inverse-primary': '#4A5F7F',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Afacad Flux"', 'sans-serif'],
+        'headline': ['"Afacad Flux"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Afacad+Flux:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="max-w-[390px] mx-auto min-h-[884px] bg-light-surface flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-20 bg-light-surface border-b border-light-outline-variant/50 px-page-margin py-gutter-md flex items-center gap-gutter-md">
+      <a href="../expense-details/ExpenseDetails.html" aria-label="Back to expense details" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container-low">
+        <span class="material-symbols-outlined text-[20px]">arrow_back</span>
+      </a>
+      <div>
+        <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Audit history</h1>
+        <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">#EXP-2045 · Immutable log</p>
+      </div>
+    </header>
+
+    <main class="flex-1 px-page-margin py-gutter-lg flex flex-col gap-gutter-lg">
+
+      <!-- Preserved Original Receipt Evidence -->
+      <section class="bg-light-surface-container-lowest rounded-lg p-gutter-lg border border-light-outline-variant/60 shadow-[0_2px_8px_rgba(11,28,48,0.05)] flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between">
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Original receipt preserved</h2>
+          <span class="px-gutter-sm py-0.5 rounded-full bg-confirmed-container text-on-confirmed-container text-label-sm font-label">Locked</span>
+        </div>
+        <div class="flex items-center gap-gutter-md pt-gutter-xs">
+          <img src="images/image_1.png" alt="Preserved original receipt" class="w-16 h-20 rounded object-cover border border-light-outline-variant">
+          <div class="flex flex-col gap-1">
+            <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface">SHA-256: 9f82c1...4a10</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Uploaded by Maya Lin</p>
+            <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">Dec 24, 2026 · 11:05</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Chronological Change Log -->
+      <section class="flex flex-col gap-gutter-md">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Change log (4 events)</h2>
+
+        <!-- Event 4: Resolved -->
+        <article class="bg-light-surface-container-lowest rounded-lg p-gutter-md border border-confirmed/40 flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between">
+            <span class="px-gutter-sm py-0.5 rounded-full bg-confirmed-container text-on-confirmed-container text-label-sm font-label">Resolved &amp; updated</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">Dec 26 · 14:42</span>
+          </div>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">
+            <strong>Maya Lin</strong> adjusted amount after dispute review
+          </p>
+          <div class="flex items-center gap-gutter-sm bg-light-surface-container-low rounded p-gutter-sm">
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-disputed line-through tabular-nums">$84.50</span>
+            <span class="material-symbols-outlined text-[16px] text-light-on-surface-variant">arrow_forward</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-confirmed tabular-nums">$74.50</span>
+          </div>
+        </article>
+
+        <!-- Event 3: Disputed -->
+        <article class="bg-light-surface-container-lowest rounded-lg p-gutter-md border border-disputed/40 flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between">
+            <span class="px-gutter-sm py-0.5 rounded-full bg-disputed-container text-on-disputed-container text-label-sm font-label">Disputed</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">Dec 24 · 12:10</span>
+          </div>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">
+            <strong>Sofia Rossi</strong> flagged amount mismatch
+          </p>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Status: Pending → Disputed</p>
+        </article>
+
+        <!-- Event 2: Payer Updated -->
+        <article class="bg-light-surface-container-lowest rounded-lg p-gutter-md border border-light-outline-variant/60 flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between">
+            <span class="px-gutter-sm py-0.5 rounded-full bg-light-surface-container text-light-primary text-label-sm font-label">Attribution edited</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">Dec 24 · 11:18</span>
+          </div>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">
+            <strong>Maya Lin</strong> updated Paid by field
+          </p>
+          <div class="flex items-center gap-gutter-sm bg-light-surface-container-low rounded p-gutter-sm">
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant line-through">Maya Lin</span>
+            <span class="material-symbols-outlined text-[16px] text-light-on-surface-variant">arrow_forward</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface">Liam Patel</span>
+          </div>
+        </article>
+
+        <!-- Event 1: Created -->
+        <article class="bg-light-surface-container-lowest rounded-lg p-gutter-md border border-light-outline-variant/60 flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between">
+            <span class="px-gutter-sm py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container text-label-sm font-label">Created</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">Dec 24 · 11:05</span>
+          </div>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">
+            <strong>Maya Lin</strong> logged expense with original receipt &amp; GPS
+          </p>
+        </article>
+      </section>
+
+    </main>
+  </div>
+
+
+</body></html>

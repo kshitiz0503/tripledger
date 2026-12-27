@@ -1,0 +1,85 @@
+import { ApiError } from '../../shared/ApiError.js';
+import * as memberService from '../members/member.service.js';
+import * as tripService from '../trips/trip.service.js';
+import { Settlement } from './settlement.model.js';
+
+/** API.md §3.6: the person paying, the person receiving, or an admin. */
+const assertCanRecord = ({ from, to, userId, membership }) => {
+  const involved = String(from) === String(userId) || String(to) === String(userId);
+  if (!involved && membership.role !== 'admin') throw ApiError.forbidden();
+};
+
+export const record = async ({ trip, membership, userId, input }) => {
+  if (String(input.from) === String(input.to)) {
+    throw ApiError.validation('Check the highlighted fields.', {
+      to: 'A repayment needs two different people.',
+    });
+  }
+
+  assertCanRecord({ from: input.from, to: input.to, userId, membership });
+
+  // Anyone who is or was a member: a member who leaves keeps their balance
+  // (API.md §3.3) and the suggested plan still names them, so refusing to record
+  // that repayment would leave a debt that can never be cleared.
+  const members = await memberService.listMembers({ tripId: trip._id });
+  const memberIds = new Set(members.map((member) => String(member.userId)));
+  for (const field of ['from', 'to']) {
+    if (!memberIds.has(String(input[field]))) {
+      throw ApiError.validation('Check the highlighted fields.', {
+        [field]: 'Must be someone in this trip.',
+      });
+    }
+  }
+
+  try {
+    const settlement = await Settlement.create({
+      tripId: trip._id,
+      from: input.from,
+      to: input.to,
+      amount: input.amount,
+      paymentMethod: input.paymentMethod,
+      reference: input.reference ?? null,
+      recordedBy: userId,
+      clientId: input.clientId,
+    });
+    return { settlement, isNew: true };
+  } catch (error) {
+    if (error?.code === 11000) {
+      const existing = await Settlement.findOne({ recordedBy: userId, clientId: input.clientId });
+      if (existing) return { settlement: existing, isNew: false };
+    }
+    throw error;
+  }
+};
+
+export const listForTrip = ({ tripId }) =>
+  Settlement.find({ tripId }).sort({ createdAt: -1, _id: -1 });
+
+/** Cancelled repayments are excluded from every balance. */
+export const listRecorded = ({ tripId }) => Settlement.find({ tripId, status: 'recorded' });
+
+export const cancel = async ({ settlementId, userId, reason }) => {
+  const settlement = await Settlement.findById(settlementId);
+  if (!settlement) throw ApiError.notFound('Settlement');
+
+  const membership = await memberService.assertActiveMembership({
+    tripId: settlement.tripId,
+    userId,
+    what: 'Settlement',
+  });
+
+  // Addressed by the repayment's own id, so `tripAccess` never ran.
+  tripService.assertNotArchived(await tripService.findById(settlement.tripId));
+
+  const recorded = String(settlement.recordedBy) === String(userId);
+  if (!recorded && membership.role !== 'admin') throw ApiError.forbidden();
+
+  if (settlement.status === 'cancelled') {
+    throw ApiError.conflict('That repayment was already cancelled.');
+  }
+
+  settlement.status = 'cancelled';
+  settlement.cancelledAt = new Date();
+  settlement.cancelReason = reason;
+  await settlement.save();
+};
