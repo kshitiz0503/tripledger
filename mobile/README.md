@@ -31,17 +31,46 @@ with an emailed code: with sample data nothing is sent, and the code is always
 
 ### With the real backend
 
-Start the backend first (see `backend/README.md`), then:
+Start the backend first (see [the main README](../README.md#run-everything)),
+then:
 
 ```sh
 flutter run --dart-define=DATA_SOURCE=api --dart-define=API_URL=http://127.0.0.1:5055/api/v1
 ```
 
-- **macOS** often uses port 5000 for AirPlay, so 5055 is used here. Set the
-  backend's `PORT` and `API_BASE_URL` to match.
-- **Android emulator:** run `adb reverse tcp:5055 tcp:5055` first.
-- **A real phone:** use the computer's network address in `API_URL`, `HOST` and
-  `API_BASE_URL`. A release needs `https`.
+**Android emulator:** run `adb reverse tcp:5055 tcp:5055` first, each time the
+emulator starts.
+
+### A real phone
+
+The phone and the computer must be on the same Wi-Fi.
+
+1. Find the computer's address: `ipconfig getifaddr en0` on a Mac, `ipconfig` on
+   Windows, or `hostname -I` on Linux. The steps below use `192.168.1.20`.
+2. In `backend/.env`, set `HOST=0.0.0.0` and
+   `API_BASE_URL=http://192.168.1.20:5055`, then restart the backend. Anyone on
+   the same Wi-Fi can now reach it, so use a network you trust.
+3. Open `http://192.168.1.20:5055/api/v1/health` in the phone's browser. If it
+   doesn't load, check the Wi-Fi and the computer's firewall.
+4. **Android:** build an APK, then copy it to the phone and open it.
+
+   ```sh
+   flutter build apk --release --split-per-abi --target-platform android-arm64 --dart-define=DATA_SOURCE=api --dart-define=API_URL=http://192.168.1.20:5055/api/v1
+   ```
+
+   The file is `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`.
+5. **iPhone** (Mac only): open `ios/Runner.xcworkspace` in Xcode. Under **Runner >
+   Signing & Capabilities**, choose your own team and a bundle identifier nobody
+   else uses. Turn on Developer Mode on the iPhone, connect it with a cable, then:
+
+   ```sh
+   flutter run --release --dart-define=DATA_SOURCE=api --dart-define=API_URL=http://192.168.1.20:5055/api/v1
+   ```
+
+   With a free Apple account the app stops opening after 7 days. Install it again.
+
+If the computer's address changes, repeat these steps. A public release needs
+`https`.
 
 **Emailed sign-in codes:** with the backend's `EMAIL_DRIVER=file`, nothing is
 sent. Read the code from the newest `.eml` file in the backend's
@@ -60,6 +89,7 @@ flutter test integration_test/journey_test.dart -d <device id>
 flutter test integration_test/code_sign_in_test.dart -d <device id>
 
 # Against a seeded test backend. These write data.
+# Set RATE_LIMIT_ENABLED=false in backend/.env first, because they sign in often.
 # Add OUTBOX=<the backend's EMAIL_OUTBOX_DIR> to test emailed codes too.
 BACKEND_URL=http://127.0.0.1:5055/api/v1 flutter test test/live
 flutter test integration_test/api_journey_test.dart -d <device id> \

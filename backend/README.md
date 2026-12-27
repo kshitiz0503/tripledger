@@ -48,25 +48,50 @@ read them later.
 
 ## Setup
 
+**First time? Follow [the main README](../README.md#run-everything)**, which goes
+from an empty laptop to a running app.
+
 Requires Node.js 24 or newer and a MongoDB **replica set** — transactions do not
-work without one. MongoDB Atlas already is one. A local `mongod` must be started
-as a single-node replica set:
+work without one. With the database running:
 
 ```bash
-mkdir -p /tmp/mongo-dev
-mongod --dbpath /tmp/mongo-dev --replSet rs0 --bind_ip 127.0.0.1 --port 27018 &
-mongosh --port 27018 --eval 'rs.initiate()'
-```
-
-Then:
-
-```bash
-npm install
-cp .env.example .env     # fill in the values below
+npm ci
+cp .env.example .env     # then fill in JWT_ACCESS_SECRET and SIGNED_URL_SECRET
+npm run seed             # sample people and a sample trip
 npm run dev
 ```
 
-The API listens on `http://127.0.0.1:5000`, with everything under `/api/v1`.
+With the values in `.env.example`, the API listens on `http://127.0.0.1:5055`,
+with everything under `/api/v1`. Check it at
+<http://127.0.0.1:5055/api/v1/health>.
+
+### Database without Docker
+
+**Installed on this computer.** You need `mongod` and `mongosh`. On a Mac:
+
+```bash
+brew tap mongodb/brew
+brew install mongodb-community mongosh
+```
+
+Start it, and leave this terminal open:
+
+```bash
+mkdir -p ~/tripledger-db
+mongod --dbpath ~/tripledger-db --replSet rs0 --bind_ip 127.0.0.1 --port 27018
+```
+
+The first time only, in another terminal:
+
+```bash
+mongosh --port 27018 --eval "rs.initiate({_id:'rs0',members:[{_id:0,host:'127.0.0.1:27018'}]})"
+```
+
+**Online.** MongoDB Atlas is already a replica set. Put its connection string in
+`MONGODB_URI`.
+
+### Configuration errors
+
 A missing or malformed setting stops the process before it listens, naming the
 key that is wrong.
 
@@ -133,14 +158,14 @@ Two ways, both ending in the same token pair:
 
 ```bash
 # With a password
-curl -X POST localhost:5000/api/v1/auth/login \
+curl -X POST localhost:5055/api/v1/auth/login \
   -H 'Content-Type: application/json' \
   -d '{"identifier":"kshitiz@example.com","password":"..."}'
 
 # With a code emailed to the account
-curl -X POST localhost:5000/api/v1/auth/otp/request \
+curl -X POST localhost:5055/api/v1/auth/otp/request \
   -H 'Content-Type: application/json' -d '{"identifier":"kshitiz@example.com"}'
-curl -X POST localhost:5000/api/v1/auth/otp/verify \
+curl -X POST localhost:5055/api/v1/auth/otp/verify \
   -H 'Content-Type: application/json' \
   -d '{"identifier":"kshitiz@example.com","code":"042137"}'
 ```
@@ -181,10 +206,12 @@ Sign in as `kshitiz@example.com` (or any of the five) with `SEED_PASSWORD`.
 
 ```bash
 docker build -t trip-expense-backend .
-docker run --rm -p 5000:5000 --env-file .env -v "$PWD/uploads:/app/uploads" trip-expense-backend
+docker run --rm -p 5055:5055 -e HOST=0.0.0.0 --env-file .env -v "$PWD/uploads:/app/uploads" trip-expense-backend
 ```
 
-Photos live on the mounted volume, outside the image.
+Photos live on the mounted volume, outside the image. Inside a container,
+`127.0.0.1` is the container itself, so for a database on the same computer use
+`host.docker.internal` in `MONGODB_URI`.
 
 ## How the code is arranged
 
