@@ -2,12 +2,6 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>NSCameraUsageDescription</key>
-	<string>Take a photo of the bill or payment as proof of an expense.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choose a photo of the bill or payment as proof of an expense.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Save where an expense was added, once, when you add it.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
@@ -32,6 +26,14 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo of the bill or payment as proof of an expense.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Connect to the TripLedger test server on your Wi-Fi.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Save where an expense was added, once, when you add it.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose a photo of the bill or payment as proof of an expense.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
