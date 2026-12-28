@@ -6,6 +6,14 @@ import { zonedDayRange } from '../../shared/timezone.js';
 import * as attachmentService from '../attachments/attachment.service.js';
 import * as historyService from '../history/history.service.js';
 import * as memberService from '../members/member.service.js';
+import {
+  expenseAddedMessage,
+  expenseConfirmedMessage,
+  expenseDeletedMessage,
+  expenseDisputedMessage,
+  expenseEditedMessage,
+} from '../notifications/messages.js';
+import * as notificationService from '../notifications/notification.service.js';
 import * as userService from '../users/user.service.js';
 import { Expense } from './expense.model.js';
 import { computeShares, recalculateShares } from './split.js';
@@ -42,6 +50,52 @@ const assertActiveMembers = async ({ tripId, paidBy, participants }) => {
       'split.participants': 'Everyone in the split must be an active member of this trip.',
     });
   }
+};
+
+const shareOf = (expense, userId) =>
+  expense.split.participants.find((participant) => String(participant.userId) === String(userId))
+    ?.share ?? null;
+
+/**
+ * One entry per recipient for an expense event. The payer's entry is listed
+ * first and carries the extra facts — that it is recorded as paid by them, and
+ * whether they still have to confirm it — so `notify` keeps that one and drops
+ * the plainer entry the same person would otherwise get. One event, one
+ * notification.
+ *
+ * `urgent` marks the entries a muted trip cannot silence.
+ */
+const expenseEntries = ({ expense, actorName, audience, type, build, extra = {} }) => {
+  const needsConfirmation = expense.status === 'pending';
+  const base = {
+    description: expense.description,
+    amount: expense.amount,
+    currency: expense.currency,
+    ...extra,
+  };
+
+  const entryFor = (userId, isPayer) => ({
+    userId,
+    type,
+    urgent: isPayer && needsConfirmation,
+    data: {
+      ...base,
+      share: shareOf(expense, userId),
+      isPayer,
+      needsConfirmation: isPayer && needsConfirmation,
+    },
+    message: build({
+      actorName,
+      ...base,
+      isPayer,
+      needsConfirmation: isPayer && needsConfirmation,
+    }),
+  });
+
+  return [
+    entryFor(expense.paidBy, true),
+    ...audience.map((userId) => entryFor(userId, String(userId) === String(expense.paidBy))),
+  ];
 };
 
 const assertCanChange = ({ expense, userId, membership }) => {
@@ -95,8 +149,14 @@ export const create = async ({ trip, userId, input }) => {
     recordedAt: input.recordedAt ? new Date(input.recordedAt) : new Date(),
   };
 
+  const [actor, members] = await Promise.all([
+    userService.findById(userId),
+    memberService.listMembers({ tripId: trip._id }),
+  ]);
+  let pending = [];
+
   try {
-    return await withTransaction(async (session) => {
+    const result = await withTransaction(async (session) => {
       const [expense] = await Expense.create([document], { session });
 
       await attachmentService.claimForExpense({
@@ -118,8 +178,28 @@ export const create = async ({ trip, userId, input }) => {
         session,
       });
 
+      pending = await notificationService.notify({
+        entries: expenseEntries({
+          expense,
+          actorName: actor.name,
+          // Every member of the trip, not only the split: a new expense changes
+          // what the trip has spent, which concerns everyone in it.
+          audience: members.map((member) => member.userId),
+          type: 'expense_added',
+          build: expenseAddedMessage,
+        }),
+        actor: { id: userId, name: actor.name },
+        trip,
+        members,
+        expenseId: expense._id,
+        session,
+      });
+
       return { expense, isNew: true };
     });
+
+    await notificationService.deliverAll(pending);
+    return result;
   } catch (error) {
     // The unique index on `addedBy + clientId` is what detects a retry. By the
     // time it fires the winning expense is committed, so it can be read back.
@@ -354,7 +434,25 @@ export const update = async ({ expense, trip, membership, userId, input }) => {
     version: expense.version + 1,
   };
 
-  return withTransaction(async (session) => {
+  const [actor, members] = await Promise.all([
+    userService.findById(userId),
+    memberService.listMembers({ tripId: trip._id }),
+  ]);
+
+  // Everyone in the split before and after, and both payers: a person added or
+  // dropped by this edit, or who has just stopped being the payer, still needs
+  // telling.
+  const audience = [
+    expense.paidBy,
+    paidBy,
+    ...expense.split.participants.map((participant) => participant.userId),
+    ...split.participants.map((participant) => participant.userId),
+  ];
+  const moneyChanged = amountChanged || payerChanged || Boolean(input.split);
+
+  let pending = [];
+
+  const updated = await withTransaction(async (session) => {
     if (input.attachmentIds) {
       await attachmentService.claimForExpense({
         attachmentIds: input.attachmentIds,
@@ -387,8 +485,30 @@ export const update = async ({ expense, trip, membership, userId, input }) => {
       });
     }
 
+    // Only the amount, the payer or the split matter here. Renaming an expense,
+    // recategorising it or swapping a photo is not worth interrupting anyone.
+    if (moneyChanged) {
+      pending = await notificationService.notify({
+        entries: expenseEntries({
+          expense: saved,
+          actorName: actor.name,
+          audience,
+          type: 'expense_edited',
+          build: expenseEditedMessage,
+        }),
+        actor: { id: userId, name: actor.name },
+        trip,
+        members,
+        expenseId: saved._id,
+        session,
+      });
+    }
+
     return saved;
   });
+
+  await notificationService.deliverAll(pending);
+  return updated;
 };
 
 /**
@@ -396,14 +516,20 @@ export const update = async ({ expense, trip, membership, userId, input }) => {
  * confirming anything else would be meaningless. The status is moved with the
  * old one in the filter, so two taps cannot both succeed.
  */
-export const confirm = async ({ expense, userId, comment }) => {
+export const confirm = async ({ expense, trip, userId, comment }) => {
   if (String(expense.paidBy) !== String(userId)) throw ApiError.forbidden();
   if (expense.deletedAt) throw ApiError.conflict('That expense was deleted.');
   if (!['pending', 'disputed'].includes(expense.status)) {
     throw ApiError.conflict('Only a pending or disputed expense can be confirmed.');
   }
 
-  return withTransaction(async (session) => {
+  const [actor, members] = await Promise.all([
+    userService.findById(userId),
+    memberService.listMembers({ tripId: expense.tripId }),
+  ]);
+  let pending = [];
+
+  const updated = await withTransaction(async (session) => {
     const saved = await Expense.findOneAndUpdate(
       { _id: expense._id, status: expense.status, deletedAt: null },
       { $set: { status: 'confirmed' }, $inc: { version: 1 } },
@@ -419,8 +545,35 @@ export const confirm = async ({ expense, userId, comment }) => {
       session,
     });
 
+    pending = await notificationService.notify({
+      entries: [
+        {
+          userId: saved.addedBy,
+          type: 'expense_confirmed',
+          data: {
+            description: saved.description,
+            amount: saved.amount,
+            currency: saved.currency,
+            share: shareOf(saved, saved.addedBy),
+          },
+          message: expenseConfirmedMessage({
+            actorName: actor.name,
+            description: saved.description,
+          }),
+        },
+      ],
+      actor: { id: userId, name: actor.name },
+      trip,
+      members,
+      expenseId: saved._id,
+      session,
+    });
+
     return saved;
   });
+
+  await notificationService.deliverAll(pending);
+  return updated;
 };
 
 /**
@@ -428,7 +581,7 @@ export const confirm = async ({ expense, userId, comment }) => {
  * expense still counts in balances until it is edited or deleted, so only the
  * status moves.
  */
-export const dispute = async ({ expense, membership, userId, reason, comment }) => {
+export const dispute = async ({ expense, trip, membership, userId, reason, comment }) => {
   const inSplit = expense.split.participants.some(
     (participant) => String(participant.userId) === String(userId),
   );
@@ -439,7 +592,13 @@ export const dispute = async ({ expense, membership, userId, reason, comment }) 
   if (expense.deletedAt) throw ApiError.conflict('That expense was deleted.');
   if (expense.status === 'disputed') throw ApiError.conflict('That expense is already disputed.');
 
-  return withTransaction(async (session) => {
+  const [actor, members] = await Promise.all([
+    userService.findById(userId),
+    memberService.listMembers({ tripId: expense.tripId }),
+  ]);
+  let pending = [];
+
+  const updated = await withTransaction(async (session) => {
     const saved = await Expense.findOneAndUpdate(
       { _id: expense._id, status: expense.status, deletedAt: null },
       { $set: { status: 'disputed' }, $inc: { version: 1 } },
@@ -456,13 +615,52 @@ export const dispute = async ({ expense, membership, userId, reason, comment }) 
       session,
     });
 
+    const message = expenseDisputedMessage({
+      actorName: actor.name,
+      description: saved.description,
+      reason,
+    });
+
+    pending = await notificationService.notify({
+      entries: [saved.addedBy, saved.paidBy].map((recipient) => ({
+        userId: recipient,
+        type: 'expense_disputed',
+        // A dispute on an expense they added or paid for reaches them even when
+        // the trip is muted.
+        urgent: true,
+        data: {
+          description: saved.description,
+          amount: saved.amount,
+          currency: saved.currency,
+          share: shareOf(saved, recipient),
+          isPayer: String(recipient) === String(saved.paidBy),
+          reason,
+        },
+        message,
+      })),
+      actor: { id: userId, name: actor.name },
+      trip,
+      members,
+      expenseId: saved._id,
+      session,
+    });
+
     return saved;
   });
+
+  await notificationService.deliverAll(pending);
+  return updated;
 };
 
-export const softDelete = async ({ expense, membership, userId, reason }) => {
+export const softDelete = async ({ expense, trip, membership, userId, reason }) => {
   assertCanChange({ expense, userId, membership });
   if (expense.deletedAt) throw ApiError.conflict('That expense was already deleted.');
+
+  const [actor, members] = await Promise.all([
+    userService.findById(userId),
+    memberService.listMembers({ tripId: expense.tripId }),
+  ]);
+  let pending = [];
 
   await withTransaction(async (session) => {
     const saved = await Expense.findOneAndUpdate(
@@ -481,5 +679,40 @@ export const softDelete = async ({ expense, membership, userId, reason }) => {
       reason,
       session,
     });
+
+    const message = expenseDeletedMessage({
+      actorName: actor.name,
+      description: saved.description,
+      amount: saved.amount,
+      currency: saved.currency,
+    });
+
+    // The description and amount are copied onto the notification, so it still
+    // reads correctly once the expense is gone from every list.
+    pending = await notificationService.notify({
+      entries: [
+        saved.paidBy,
+        ...saved.split.participants.map((participant) => participant.userId),
+      ].map((recipient) => ({
+        userId: recipient,
+        type: 'expense_deleted',
+        data: {
+          description: saved.description,
+          amount: saved.amount,
+          currency: saved.currency,
+          share: shareOf(saved, recipient),
+          isPayer: String(recipient) === String(saved.paidBy),
+          reason,
+        },
+        message,
+      })),
+      actor: { id: userId, name: actor.name },
+      trip,
+      members,
+      expenseId: saved._id,
+      session,
+    });
   });
+
+  await notificationService.deliverAll(pending);
 };

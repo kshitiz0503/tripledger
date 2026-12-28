@@ -11,6 +11,7 @@ import '../../../../shared/widgets/async_view.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/info_banner.dart';
 import '../../../../shared/widgets/net_panel.dart';
+import '../../../../shared/widgets/loading_state.dart';
 import '../../../../shared/widgets/screen_header.dart';
 import '../../../../shared/widgets/section_header.dart';
 import '../../../auth/logic/session_controller.dart';
@@ -82,6 +83,7 @@ class _TripDashboardScreenState extends ConsumerState<TripDashboardScreen> {
           value: loaded,
           loadingLabel: TripStrings.loadingTrip,
           errorTitle: TripStrings.tripError,
+          skeleton: SkeletonShape.trip,
           onRetry: _refresh,
           builder: _content,
         ),

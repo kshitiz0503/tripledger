@@ -64,6 +64,7 @@ class TripDetail extends TripSummary {
     required this.myNet,
     required this.members,
     required this.latestExpenses,
+    this.muted = false,
     super.cover,
   });
   factory TripDetail.fromJson(Map<String, dynamic> json) =>
@@ -75,6 +76,9 @@ class TripDetail extends TripSummary {
   final int myNet;
   final List<Member> members;
   final List<Expense> latestExpenses;
+
+  /// The reader's own setting: only important notifications from this trip.
+  final bool muted;
 
   bool get isAdmin => myRole == MemberRole.admin;
   bool get isArchived => status == TripStatus.archived;

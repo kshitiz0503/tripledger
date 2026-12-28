@@ -55,6 +55,10 @@ class ApiTripRepository implements TripRepository {
   Future<void> archive(String tripId) => _api.delete('/trips/$tripId');
 
   @override
+  Future<void> setMuted(String tripId, {required bool muted}) =>
+      _api.patch('/trips/$tripId/notifications', body: {'muted': muted});
+
+  @override
   Future<List<Expense>> activity() =>
       _api.getList('/users/me/activity', Expense.fromJson);
 }

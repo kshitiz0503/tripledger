@@ -16,7 +16,8 @@ export const list = async (req, res) => {
 
 export const addComment = async (req, res) => {
   const { entry, usersById } = await historyService.addComment({
-    expenseId: req.expense._id,
+    expense: req.expense,
+    trip: req.trip,
     actorId: req.user.id,
     text: req.valid.body.text,
   });

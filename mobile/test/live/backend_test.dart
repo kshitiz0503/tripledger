@@ -17,6 +17,9 @@ import 'package:tripledger/features/expenses/data/models/history_entry.dart';
 import 'package:tripledger/features/map/data/api_map_repository.dart';
 import 'package:tripledger/features/members/data/api_member_repository.dart';
 import 'package:tripledger/features/members/data/models/member.dart';
+import 'package:tripledger/features/notifications/data/api_notification_repository.dart';
+import 'package:tripledger/features/notifications/data/models/app_notification.dart';
+import 'package:tripledger/features/notifications/notification_strings.dart';
 import 'package:tripledger/features/profile/data/api_profile_repository.dart';
 import 'package:tripledger/features/reports/data/api_report_repository.dart';
 import 'package:tripledger/features/trips/data/api_trip_repository.dart';
@@ -52,6 +55,7 @@ class _Phone {
   late final expenses = ApiExpenseRepository(api, now: DateTime.now);
   late final balances = ApiBalanceRepository(api);
   late final reports = ApiReportRepository(api);
+  late final notifications = ApiNotificationRepository(api);
 
   Future<User> register(String name) async => (await auth.register(
     name: name,
@@ -328,6 +332,89 @@ void main() {
         expect(
           (await asha.trips.list(status: TripStatus.archived)).single.id,
           trip.id,
+        );
+      });
+
+      test('notifications, the unread count and muting', () async {
+        final asha = _Phone();
+        final ravi = _Phone();
+        final ashaId = (await asha.register('Asha')).id;
+        final raviId = (await ravi.register('Ravi')).id;
+        final trip = await asha.trips.create(
+          TripInput(
+            name: 'Goa',
+            destination: 'Goa',
+            startDate: DateTime(2026, 12, 27),
+            endDate: DateTime(2026, 12, 30),
+            requirePayerConfirmation: true,
+            currency: 'INR',
+          ),
+        );
+        final invite = await asha.members.createInvite(trip.id);
+        await ravi.members.acceptInvite(invite.code);
+
+        Future<String> newest(_Phone phone) async =>
+            NotificationStrings.messageOf(
+              (await phone.notifications.list()).items.first,
+            );
+        Future<Expense> spend(String what, {required String paidBy}) async {
+          final proof = await asha.expenses.uploadPhoto(trip.id, _photo);
+          return asha.expenses.create(
+            trip.id,
+            ExpenseInput(
+              clientId: const Uuid().v4(),
+              description: what,
+              amount: 90000,
+              category: ExpenseCategory.food,
+              paymentMethod: PaymentMethod.upi,
+              paidBy: paidBy,
+              attachmentIds: [proof.id],
+              recordedAt: DateTime.now(),
+              location: const ExpenseLocation.none(),
+              split: SplitInput(
+                method: SplitMethod.equal,
+                participants: [SplitEntry(ashaId), SplitEntry(raviId)],
+              ),
+            ),
+          );
+        }
+
+        expect(await newest(asha), 'Ravi joined Goa.');
+        expect(await ravi.notifications.unreadCount(), 0);
+
+        final lunch = await spend('Lunch', paidBy: raviId);
+        expect(
+          await newest(ravi),
+          'Asha recorded Lunch, ₹900, as paid by you. Is this right?',
+        );
+        await ravi.expenses.dispute(lunch.id, DisputeReason.wrongAmount);
+        expect(await newest(asha), 'Ravi disputed Lunch, ₹900: wrong amount.');
+        await spend('Tea', paidBy: ashaId);
+        expect(await newest(ravi), 'Asha added Tea, ₹900. Your share is ₹450.');
+
+        // Reading.
+        expect(await ravi.notifications.unreadCount(), 2);
+        final list = await ravi.notifications.list();
+        await ravi.notifications.markRead(list.items.first.id);
+        expect(await ravi.notifications.unreadCount(), 1);
+        await ravi.notifications.markAllRead();
+        expect(await ravi.notifications.unreadCount(), 0);
+
+        // Muting, for Ravi only. A request to confirm still arrives.
+        await ravi.trips.setMuted(trip.id, muted: true);
+        expect((await ravi.trips.detail(trip.id)).muted, isTrue);
+        expect((await asha.trips.detail(trip.id)).muted, isFalse);
+        await spend('Snacks', paidBy: ashaId);
+        expect(await ravi.notifications.unreadCount(), 0);
+        await spend('Dinner', paidBy: raviId);
+        expect(await ravi.notifications.unreadCount(), 1);
+
+        await asha.members.remove(trip.id, raviId);
+        final last = (await ravi.notifications.list()).items.first;
+        expect(last.type, NotificationType.memberRemoved);
+        await expectLater(
+          ravi.trips.detail(trip.id),
+          _fails(ErrorCode.notFound),
         );
       });
 

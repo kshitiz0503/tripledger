@@ -150,6 +150,14 @@ backend still lacks.
 - **App id:** `lib/app/config.dart`, `android/app/build.gradle.kts` and the
   Xcode project
 
+## After changing the logo
+
+It is drawn in `lib/shared/widgets/app_logo.dart`. This makes the app icons again:
+
+```sh
+flutter test tool/make_app_icons.dart
+```
+
 ## After changing a model
 
 ```sh

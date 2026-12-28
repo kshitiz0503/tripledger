@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- BrandColors.night in lib/shared/widgets/app_logo.dart -->
+    <color name="brand_night">#0F2744</color>
+</resources>

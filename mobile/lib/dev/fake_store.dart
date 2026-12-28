@@ -96,6 +96,9 @@ class FakeStore {
   /// Notifications by user id, oldest first.
   final notifications = <String, List<AppNotification>>{};
 
+  /// Trip ids each person has muted.
+  final muted = <String, Set<String>>{};
+
   /// Fills the store, in a chain of `..` calls.
   void load(void Function(FakeStore store) data) => data(this);
 
@@ -235,6 +238,7 @@ class FakeStore {
       requirePayerConfirmation: trip.input.requirePayerConfirmation,
       myRole: role,
       myNet: balancesOf(tripId).firstWhere((b) => b.userId == me).net,
+      muted: muted[me]?.contains(tripId) ?? false,
       members: List.of(members[tripId]!),
       latestExpenses: expensesOf(tripId).take(3).toList(),
     );
@@ -284,24 +288,42 @@ class FakeStore {
         ),
       );
 
-  /// Nobody is notified about their own action.
+  Iterable<String> activeIds(String tripId, {bool adminsOnly = false}) => [
+    for (final m in members[tripId]!)
+      if (m.isActive && (m.isAdmin || !adminsOnly)) m.userId,
+  ];
+
+  /// Follows the rules in API.md 3.8. Nobody is notified about their own action,
+  /// and only an [urgent] one reaches somebody who muted the trip.
   void notify(
     Iterable<String> userIds,
-    NotificationType type,
-    String message, {
+    NotificationType type, {
     required String tripId,
+    NotificationData Function(String userId)? data,
+    bool Function(NotificationData data)? urgent,
     String? expenseId,
+    String? settlementId,
   }) {
+    final active = activeIds(tripId);
     for (final userId in userIds.toSet().where((id) => id != me)) {
+      final removed = type == NotificationType.memberRemoved;
+      if (!removed && !active.contains(userId)) continue;
+      final details = data?.call(userId) ?? const NotificationData();
+      final silent = muted[userId]?.contains(tripId) ?? false;
+      if (silent && !removed && !(urgent?.call(details) ?? false)) continue;
       notifications
           .putIfAbsent(userId, () => [])
           .add(
             AppNotification(
               id: newId(),
               type: type,
-              message: message,
+              message: '',
               tripId: tripId,
+              tripName: trip(tripId).input.name,
+              actor: person(me),
+              data: details,
               expenseId: expenseId,
+              settlementId: settlementId,
               createdAt: now().toUtc(),
             ),
           );

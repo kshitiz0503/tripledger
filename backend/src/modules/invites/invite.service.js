@@ -5,6 +5,8 @@ import { securityLogger } from '../../shared/logger.js';
 import { withTransaction } from '../../shared/transaction.js';
 import * as attachmentService from '../attachments/attachment.service.js';
 import * as memberService from '../members/member.service.js';
+import { memberJoinedMessage } from '../notifications/messages.js';
+import * as notificationService from '../notifications/notification.service.js';
 import * as tripService from '../trips/trip.service.js';
 import * as userService from '../users/user.service.js';
 import { Invite } from './invite.model.js';
@@ -86,8 +88,10 @@ export const preview = async (code) => {
   };
 };
 
-export const accept = ({ code, userId }) =>
-  withTransaction(async (session) => {
+export const accept = async ({ code, userId }) => {
+  let pending = [];
+
+  const joined = await withTransaction(async (session) => {
     const invite = await findUsableByCode(code, session);
 
     // Claim a use with the cap in the filter, so concurrent joins cannot both
@@ -106,7 +110,32 @@ export const accept = ({ code, userId }) =>
     });
 
     const trip = await tripService.findById(invite.tripId).session(session);
+
+    // Event 10: the admins are told somebody joined.
+    const [actor, members] = await Promise.all([
+      userService.findById(userId),
+      memberService.listMembers({ tripId: invite.tripId }),
+    ]);
+
+    pending = await notificationService.notify({
+      entries: members
+        .filter((member) => member.status === 'active' && member.role === 'admin')
+        .map((admin) => ({
+          userId: admin.userId,
+          type: 'member_joined',
+          message: memberJoinedMessage({ actorName: actor.name, tripName: trip.name }),
+        })),
+      actor: { id: userId, name: actor.name },
+      trip,
+      members,
+      session,
+    });
+
     securityLogger.warn({ tripId: String(invite.tripId), userId }, 'member joined by invite');
 
     return { trip, membership };
   });
+
+  await notificationService.deliverAll(pending);
+  return joined;
+};

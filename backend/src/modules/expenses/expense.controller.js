@@ -50,6 +50,7 @@ export const update = async (req, res) => {
 export const confirm = async (req, res) => {
   const expense = await expenseService.confirm({
     expense: req.expense,
+    trip: req.trip,
     userId: req.user.id,
     comment: req.valid.body.comment,
   });
@@ -59,6 +60,7 @@ export const confirm = async (req, res) => {
 export const dispute = async (req, res) => {
   const expense = await expenseService.dispute({
     expense: req.expense,
+    trip: req.trip,
     membership: req.membership,
     userId: req.user.id,
     reason: req.valid.body.reason,
@@ -70,6 +72,7 @@ export const dispute = async (req, res) => {
 export const remove = async (req, res) => {
   await expenseService.softDelete({
     expense: req.expense,
+    trip: req.trip,
     membership: req.membership,
     userId: req.user.id,
     reason: req.valid.body.reason,

@@ -17,6 +17,7 @@ abstract final class MapStrings {
       : '$count expenses have no GPS location, so they are not shown.';
   static String expenses(int count) =>
       count == 1 ? '1 expense' : '$count expenses';
+
   /// Shown while the map draws raster tiles from an OpenStreetMap server.
   static const credit = '© OpenStreetMap contributors';
 

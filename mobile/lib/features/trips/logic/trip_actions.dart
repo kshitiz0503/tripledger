@@ -73,6 +73,11 @@ class TripActions {
     _changed();
   }
 
+  Future<void> setMuted(String tripId, {required bool muted}) async {
+    await _trips.setMuted(tripId, muted: muted);
+    _changed();
+  }
+
   Future<void> archive(String tripId) async {
     await _trips.archive(tripId);
     _ref.read(currentTripProvider.notifier).clear();

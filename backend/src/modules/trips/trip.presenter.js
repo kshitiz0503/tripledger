@@ -23,12 +23,15 @@ export const presentTripDetail = ({
   myNet,
   latestExpenses,
   cover,
+  muted,
 }) => ({
   ...presentTripSummary({ trip, stats, cover }),
   currency: trip.currency,
   requirePayerConfirmation: trip.requirePayerConfirmation,
   myRole,
   myNet,
+  // Whether the reader has muted this trip, so the app can show the toggle.
+  muted,
   members: members.map(presentMember),
   latestExpenses,
 });

@@ -1,6 +1,13 @@
 import { ApiError } from '../../shared/ApiError.js';
+import { withTransaction } from '../../shared/transaction.js';
 import * as memberService from '../members/member.service.js';
+import {
+  settlementCancelledMessage,
+  settlementRecordedMessage,
+} from '../notifications/messages.js';
+import * as notificationService from '../notifications/notification.service.js';
 import * as tripService from '../trips/trip.service.js';
+import * as userService from '../users/user.service.js';
 import { Settlement } from './settlement.model.js';
 
 /** API.md §3.6: the person paying, the person receiving, or an admin. */
@@ -31,17 +38,53 @@ export const record = async ({ trip, membership, userId, input }) => {
     }
   }
 
+  const actor = await userService.findById(userId);
+  let pending = [];
+
   try {
-    const settlement = await Settlement.create({
-      tripId: trip._id,
-      from: input.from,
-      to: input.to,
-      amount: input.amount,
-      paymentMethod: input.paymentMethod,
-      reference: input.reference ?? null,
-      recordedBy: userId,
-      clientId: input.clientId,
+    const settlement = await withTransaction(async (session) => {
+      const [created] = await Settlement.create(
+        [
+          {
+            tripId: trip._id,
+            from: input.from,
+            to: input.to,
+            amount: input.amount,
+            paymentMethod: input.paymentMethod,
+            reference: input.reference ?? null,
+            recordedBy: userId,
+            clientId: input.clientId,
+          },
+        ],
+        { session },
+      );
+
+      const message = settlementRecordedMessage({
+        actorName: actor.name,
+        amount: created.amount,
+        currency: trip.currency,
+      });
+
+      // Both sides when an admin records for two other people: each of them is
+      // "the other person" as far as the one recording it is concerned.
+      pending = await notificationService.notify({
+        entries: [created.from, created.to].map((recipient) => ({
+          userId: recipient,
+          type: 'settlement_recorded',
+          data: { amount: created.amount, currency: trip.currency },
+          message,
+        })),
+        actor: { id: userId, name: actor.name },
+        trip,
+        members,
+        settlementId: created._id,
+        session,
+      });
+
+      return created;
     });
+
+    await notificationService.deliverAll(pending);
     return { settlement, isNew: true };
   } catch (error) {
     if (error?.code === 11000) {
@@ -69,7 +112,8 @@ export const cancel = async ({ settlementId, userId, reason }) => {
   });
 
   // Addressed by the repayment's own id, so `tripAccess` never ran.
-  tripService.assertNotArchived(await tripService.findById(settlement.tripId));
+  const trip = await tripService.findById(settlement.tripId);
+  tripService.assertNotArchived(trip);
 
   const recorded = String(settlement.recordedBy) === String(userId);
   if (!recorded && membership.role !== 'admin') throw ApiError.forbidden();
@@ -78,8 +122,41 @@ export const cancel = async ({ settlementId, userId, reason }) => {
     throw ApiError.conflict('That repayment was already cancelled.');
   }
 
-  settlement.status = 'cancelled';
-  settlement.cancelledAt = new Date();
-  settlement.cancelReason = reason;
-  await settlement.save();
+  const [actor, members] = await Promise.all([
+    userService.findById(userId),
+    memberService.listMembers({ tripId: settlement.tripId }),
+  ]);
+  let pending = [];
+
+  await withTransaction(async (session) => {
+    const cancelled = await Settlement.findOneAndUpdate(
+      { _id: settlement._id, status: 'recorded' },
+      { $set: { status: 'cancelled', cancelledAt: new Date(), cancelReason: reason } },
+      { returnDocument: 'after', session },
+    );
+    if (!cancelled) throw ApiError.conflict('That repayment was already cancelled.');
+
+    const message = settlementCancelledMessage({
+      actorName: actor.name,
+      amount: cancelled.amount,
+      currency: trip.currency,
+    });
+
+    // The same two people as when it was recorded.
+    pending = await notificationService.notify({
+      entries: [cancelled.from, cancelled.to].map((recipient) => ({
+        userId: recipient,
+        type: 'settlement_cancelled',
+        data: { amount: cancelled.amount, currency: trip.currency, reason },
+        message,
+      })),
+      actor: { id: userId, name: actor.name },
+      trip,
+      members,
+      settlementId: cancelled._id,
+      session,
+    });
+  });
+
+  await notificationService.deliverAll(pending);
 };

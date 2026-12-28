@@ -2,6 +2,7 @@ import '../../../core/errors/app_exception.dart';
 import '../../../dev/fake_store.dart';
 import '../../expenses/data/models/expense.dart';
 import '../../members/data/models/member.dart';
+import '../../notifications/data/models/app_notification.dart';
 import 'models/trip.dart';
 import 'trip_repository.dart';
 
@@ -106,7 +107,19 @@ class FakeTripRepository implements TripRepository {
   Future<void> archive(String tripId) => _store.run(() {
     _store
       ..requireAdmin(tripId)
-      ..trip(tripId).archivedAt = _store.now();
+      ..trip(tripId).archivedAt = _store.now()
+      ..notify(
+        _store.activeIds(tripId),
+        NotificationType.tripArchived,
+        tripId: tripId,
+      );
+  });
+
+  @override
+  Future<void> setMuted(String tripId, {required bool muted}) => _store.run(() {
+    _store.access(tripId);
+    final mine = _store.muted.putIfAbsent(_store.me, () => {});
+    muted ? mine.add(tripId) : mine.remove(tripId);
   });
 
   @override

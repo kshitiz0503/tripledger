@@ -93,7 +93,9 @@ class FakeMemberRepository implements MemberRepository {
   Future<Member> add(String tripId, String userId) => _store.run(() {
     _store.requireAdmin(tripId);
     if (!_contactIds.contains(userId)) throw FakeStore.notFound('Person');
-    return _join(tripId, userId);
+    final member = _join(tripId, userId);
+    _store.notify([userId], NotificationType.memberAdded, tripId: tripId);
+    return member;
   });
 
   @override
@@ -103,6 +105,13 @@ class FakeMemberRepository implements MemberRepository {
         final member = _active(tripId, userId);
         if (role == MemberRole.member) _keepAnAdmin(tripId, member);
         _replace(tripId, member, role: role);
+        if (role == MemberRole.admin && !member.isAdmin) {
+          _store.notify(
+            [userId],
+            NotificationType.memberPromoted,
+            tripId: tripId,
+          );
+        }
         return _active(tripId, userId);
       });
 
@@ -116,6 +125,15 @@ class FakeMemberRepository implements MemberRepository {
     final member = _active(tripId, userId);
     _keepAnAdmin(tripId, member);
     _replace(tripId, member, left: true);
+    if (userId == _store.me) {
+      _store.notify(
+        _store.activeIds(tripId, adminsOnly: true),
+        NotificationType.memberLeft,
+        tripId: tripId,
+      );
+    } else {
+      _store.notify([userId], NotificationType.memberRemoved, tripId: tripId);
+    }
   });
 
   @override
@@ -176,14 +194,10 @@ class FakeMemberRepository implements MemberRepository {
   @override
   Future<TripDetail> acceptInvite(String code) => _store.run(() {
     final tripId = _invite(code).tripId;
-    final me = _join(tripId, _store.me);
+    _join(tripId, _store.me);
     _store.notify(
-      [
-        for (final m in _store.members[tripId]!)
-          if (m.isAdmin && m.isActive) m.userId,
-      ],
+      _store.activeIds(tripId, adminsOnly: true),
       NotificationType.memberJoined,
-      '${me.name} joined ${_store.trip(tripId).input.name}',
       tripId: tripId,
     );
     return _store.detail(tripId);

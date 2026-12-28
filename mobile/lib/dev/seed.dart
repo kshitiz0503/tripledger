@@ -381,52 +381,68 @@ void _notifications(FakeStore store) {
   void add(
     String id,
     NotificationType type,
-    String message,
     String expenseId,
     DateTime at, {
+    required String by,
     bool unread = false,
-  }) => store.notifications
-      .putIfAbsent(Seed.kshitiz, () => [])
-      .add(
-        AppNotification(
-          id: id,
-          type: type,
-          message: message,
-          tripId: Seed.manali,
-          expenseId: expenseId,
-          createdAt: at,
-          readAt: unread ? null : at,
-        ),
-      );
+  }) {
+    final expense = store.expenses[expenseId]!;
+    final isPayer = expense.paidBy.id == Seed.kshitiz;
+    store.notifications
+        .putIfAbsent(Seed.kshitiz, () => [])
+        .add(
+          AppNotification(
+            id: id,
+            type: type,
+            message: '',
+            tripId: Seed.manali,
+            tripName: store.trip(Seed.manali).input.name,
+            actor: store.person(by),
+            data: NotificationData(
+              description: expense.description,
+              amount: expense.amount,
+              share: expense.split.participants
+                  .firstWhere((p) => p.userId == Seed.kshitiz)
+                  .share,
+              isPayer: isPayer,
+              needsConfirmation:
+                  isPayer && type == NotificationType.expenseAdded,
+            ),
+            expenseId: expenseId,
+            createdAt: at,
+            readAt: unread ? null : at,
+          ),
+        );
+  }
 
   add(
     'n1',
-    NotificationType.confirmationRequested,
-    'Rahul recorded Hotel booking (₹5,000) as paid by you. Is this right?',
+    NotificationType.expenseAdded,
     Seed.hotel,
     _ist(12, 26, 9, 31),
+    by: Seed.rahul,
     unread: true,
   );
   add(
     'n2',
     NotificationType.expenseAdded,
-    'Rahul added Petrol (₹1,200)',
     Seed.petrol,
     _ist(12, 26, 13, 31),
+    by: Seed.rahul,
   );
   add(
     'n3',
     NotificationType.expenseAdded,
-    'Aman added Paragliding (₹2,500)',
     Seed.paragliding,
     _ist(12, 26, 16, 1),
+    by: Seed.aman,
   );
   add(
     'n4',
     NotificationType.expenseConfirmed,
-    'Sagar confirmed Dinner (₹500)',
     Seed.dinner,
     _ist(12, 26, 20, 55),
+    by: Seed.sagar,
     unread: true,
   );
 }

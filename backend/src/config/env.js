@@ -40,6 +40,10 @@ const schema = z.object({
   STORAGE_DRIVER: z.enum(['local']).default('local'),
   STORAGE_LOCAL_DIR: z.string().min(1).default('./uploads'),
 
+  // Notifications are always saved for the app to read. A push driver only adds
+  // a second delivery route on top; `none` is the Phase 1 default.
+  PUSH_DRIVER: z.enum(['none']).default('none'),
+
   // `file` writes each message to EMAIL_OUTBOX_DIR and needs no credentials, so
   // development and tests work out of the box. `smtp` sends for real.
   EMAIL_DRIVER: z.enum(['file', 'smtp']).default('file'),

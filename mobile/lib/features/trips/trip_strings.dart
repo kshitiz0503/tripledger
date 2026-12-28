@@ -21,6 +21,10 @@ abstract final class TripStrings {
       'Create a trip to start sharing expenses, or join one with an invite.';
   static const createTrip = 'Create trip';
   static const joinWithInvite = 'Join with an invite';
+  static const muteTitle = 'Mute this trip';
+  static const muteMessage =
+      'Only for you. You are still told about disputes on your expenses, and '
+      'when you need to confirm one.';
   static const inviteLinkOrCode = 'Invite link or code';
   static const inviteCodeInvalid = 'Paste the whole link, or type the code.';
   static const openInvite = 'Open invite';

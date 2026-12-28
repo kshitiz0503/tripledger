@@ -11,6 +11,7 @@ import '../../../../shared/widgets/app_logo.dart';
 import '../../../../shared/widgets/app_row.dart';
 import '../../../../shared/widgets/async_view.dart';
 import '../../../../shared/widgets/net_panel.dart';
+import '../../../../shared/widgets/loading_state.dart';
 import '../../../../shared/widgets/screen_header.dart';
 import '../../../../shared/widgets/section_header.dart';
 import '../../../../shared/widgets/state_panel.dart';
@@ -55,6 +56,7 @@ class HomeScreen extends ConsumerWidget {
           value: ref.watch(homeOverviewProvider),
           loadingLabel: TripStrings.loadingTrips,
           errorTitle: TripStrings.tripsError,
+          skeleton: SkeletonShape.trips,
           onRetry: () => ref.invalidate(tripListProvider),
           builder: (overview) => overview.trips.isEmpty
               ? [const _NoTrips(), ..._archived(context, overview)]

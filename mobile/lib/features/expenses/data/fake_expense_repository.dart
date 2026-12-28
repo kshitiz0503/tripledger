@@ -2,7 +2,6 @@ import 'dart:math';
 
 import '../../../core/errors/app_exception.dart';
 import '../../../core/models/paged.dart';
-import '../../../core/money/money_format.dart';
 import '../../../dev/fake_store.dart';
 import '../../notifications/data/models/app_notification.dart';
 import '../logic/split_calculator.dart';
@@ -153,39 +152,44 @@ class FakeExpenseRepository implements ExpenseRepository {
     _store.expenses[expense.id] = expense;
     _store.addHistory(expense.id, HistoryAction.created);
 
-    final money = formatPaise(expense.amount);
     _tell(
       expense,
-      _splitPeople(expense).where((id) => id != expense.paidBy.id),
+      _store.activeIds(tripId),
       NotificationType.expenseAdded,
-      'added ${expense.description} ($money)',
-    );
-    _tell(
-      expense,
-      [expense.paidBy.id],
-      expense.status == ExpenseStatus.pending
-          ? NotificationType.confirmationRequested
-          : NotificationType.expenseAdded,
-      'recorded ${expense.description} ($money) as paid by you. '
-      'Is this right?',
+      asksPayer: expense.status == ExpenseStatus.pending,
     );
     return expense;
   });
 
-  Iterable<String> _splitPeople(Expense e) =>
-      e.split.participants.map((p) => p.userId);
+  Iterable<String> _involved(Expense e) => [
+    e.paidBy.id,
+    for (final p in e.split.participants) p.userId,
+  ];
 
   void _tell(
     Expense expense,
     Iterable<String> people,
-    NotificationType type,
-    String what,
-  ) => _store.notify(
+    NotificationType type, {
+    bool asksPayer = false,
+    String? reason,
+  }) => _store.notify(
     people,
     type,
-    '${_store.person(_store.me).name} $what',
     tripId: expense.tripId,
     expenseId: expense.id,
+    data: (userId) => NotificationData(
+      description: expense.description,
+      amount: expense.amount,
+      share: expense.split.participants
+          .where((p) => p.userId == userId)
+          .firstOrNull
+          ?.share,
+      isPayer: userId == expense.paidBy.id,
+      needsConfirmation: asksPayer && userId == expense.paidBy.id,
+      reason: reason,
+    ),
+    urgent: (data) =>
+        data.needsConfirmation || type == NotificationType.expenseDisputed,
   );
 
   // ---- read
@@ -314,12 +318,14 @@ class FakeExpenseRepository implements ExpenseRepository {
       changes: changes,
       reason: edit.reason?.trim(),
     );
-    _tell(
-      updated,
-      {updated.paidBy.id, ..._splitPeople(updated)},
-      NotificationType.expenseEdited,
-      'edited ${updated.description}',
-    );
+    if (changes.any((c) => {'amount', 'paidBy', 'split'}.contains(c.field))) {
+      _tell(
+        updated,
+        [..._involved(updated), ..._involved(old)],
+        NotificationType.expenseEdited,
+        asksPayer: important && updated.status == ExpenseStatus.pending,
+      );
+    }
     return updated;
   });
 
@@ -411,9 +417,9 @@ class FakeExpenseRepository implements ExpenseRepository {
         );
         _tell(
           expense,
-          {expense.paidBy.id, ..._splitPeople(expense)},
+          _involved(expense),
           NotificationType.expenseDeleted,
-          'deleted ${expense.description}',
+          reason: reason.trim(),
         );
       });
 
@@ -439,12 +445,7 @@ class FakeExpenseRepository implements ExpenseRepository {
           changes: [_statusChange(expense, ExpenseStatus.confirmed)],
           comment: comment,
         );
-        _tell(
-          expense,
-          [expense.addedBy.id],
-          NotificationType.expenseConfirmed,
-          'confirmed ${expense.description} (${formatPaise(expense.amount)})',
-        );
+        _tell(expense, [expense.addedBy.id], NotificationType.expenseConfirmed);
         return _setStatus(expense, ExpenseStatus.confirmed);
       });
 
@@ -470,14 +471,9 @@ class FakeExpenseRepository implements ExpenseRepository {
     );
     _tell(
       expense,
-      {
-        expense.addedBy.id,
-        expense.paidBy.id,
-        for (final m in _store.members[expense.tripId]!)
-          if (m.isAdmin && m.isActive) m.userId,
-      },
+      [expense.addedBy.id, expense.paidBy.id],
       NotificationType.expenseDisputed,
-      'disputed ${expense.description}',
+      reason: reason.wire,
     );
     return _setStatus(expense, ExpenseStatus.disputed);
   });
@@ -492,12 +488,12 @@ class FakeExpenseRepository implements ExpenseRepository {
       throw FakeStore.invalid('text', 'Write a comment first.');
     }
     _store.addHistory(expenseId, HistoryAction.commented, comment: text.trim());
-    _tell(
-      expense,
-      [expense.addedBy.id, expense.paidBy.id],
-      NotificationType.expenseCommented,
-      'commented on ${expense.description}',
-    );
+    _tell(expense, [
+      expense.addedBy.id,
+      expense.paidBy.id,
+      for (final entry in _store.history[expenseId]!)
+        if (entry.action == HistoryAction.commented) entry.actor.id,
+    ], NotificationType.expenseCommented);
   });
 
   // ---- places

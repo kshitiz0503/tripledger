@@ -3,32 +3,40 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../shared/widgets/app_logo.dart';
 import '../../../../shared/widgets/screen_header.dart';
 
 /// Layout shared by the screens shown before signing in.
 class AuthPage extends StatelessWidget {
   const AuthPage({
-    required this.icon,
+    required IconData this.icon,
     required this.title,
     required this.message,
     required this.children,
-    this.isBrand = false,
     this.footer,
     super.key,
   });
 
-  final IconData icon;
+  /// The sign-in screen: the logo, and no back button.
+  const AuthPage.brand({
+    required this.title,
+    required this.message,
+    required this.children,
+    this.footer,
+    super.key,
+  }) : icon = null;
+
+  final IconData? icon;
   final String title;
   final String message;
   final List<Widget> children;
 
-  /// The sign-in screen has no back button and a dark logo.
-  final bool isBrand;
   final String? footer;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final isBrand = icon == null;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -54,20 +62,20 @@ class AuthPage extends StatelessWidget {
                           ),
                         Align(
                           alignment: Alignment.centerLeft,
-                          child: Container(
-                            width: AppSize.touch,
-                            height: AppSize.touch,
-                            decoration: BoxDecoration(
-                              borderRadius: AppRadius.card,
-                              color: isBrand ? c.action : c.secondaryContainer,
-                            ),
-                            child: Icon(
-                              icon,
-                              color: isBrand
-                                  ? c.onAction
-                                  : c.onSecondaryContainer,
-                            ),
-                          ),
+                          child: isBrand
+                              ? const AppLogo(size: AppSize.statePanelIcon)
+                              : Container(
+                                  width: AppSize.touch,
+                                  height: AppSize.touch,
+                                  decoration: BoxDecoration(
+                                    borderRadius: AppRadius.card,
+                                    color: c.secondaryContainer,
+                                  ),
+                                  child: Icon(
+                                    icon,
+                                    color: c.onSecondaryContainer,
+                                  ),
+                                ),
                         ),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,

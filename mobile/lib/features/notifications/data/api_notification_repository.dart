@@ -2,8 +2,6 @@ import '../../../core/network/api_client.dart';
 import 'models/app_notification.dart';
 import 'notification_repository.dart';
 
-/// Endpoints 48 to 50 do not exist yet. The screens are hidden by
-/// `FeatureFlags.notifications`, so nothing calls this until they do.
 class ApiNotificationRepository implements NotificationRepository {
   ApiNotificationRepository(this._api);
 
@@ -20,6 +18,11 @@ class ApiNotificationRepository implements NotificationRepository {
       unreadCount: (answer['meta'] as Json)['unreadCount'] as int,
     );
   }
+
+  @override
+  Future<int> unreadCount() async =>
+      (await _api.getObject('/notifications/unread-count'))['unreadCount']
+          as int;
 
   @override
   Future<void> markRead(String notificationId) =>

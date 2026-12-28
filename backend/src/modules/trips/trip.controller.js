@@ -47,6 +47,6 @@ export const update = async (req, res) => {
 };
 
 export const archive = async (req, res) => {
-  await tripService.archive(req.trip);
+  await tripService.archive({ trip: req.trip, actorId: req.user.id });
   respondNoContent(res);
 };

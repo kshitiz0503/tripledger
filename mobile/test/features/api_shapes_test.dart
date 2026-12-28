@@ -79,8 +79,12 @@ void main() {
       TripMap.fromJson,
     );
     same('''
-{"id":"6665...01","type":"confirmation_requested","message":"Is this right?",
-"tripId":"6660...10","expenseId":"6663...01","readAt":null,
+{"id":"6665...01","type":"expense_added","message":"Is this right?",
+"tripId":"6660...10","tripName":"Manali Trip 2026",
+"actor":{"id":"665f...03","name":"Rahul"},
+"expenseId":"6663...01","settlementId":null,
+"data":{"description":"Hotel booking","amount":500000,"share":100000,
+"isPayer":true,"needsConfirmation":true},"readAt":null,
 "createdAt":"2026-12-26T04:01:00.000Z"}''', AppNotification.fromJson);
   });
 

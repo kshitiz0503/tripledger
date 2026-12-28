@@ -191,9 +191,9 @@ Phase matches the proposal: **1** = MVP, **2** = reliability and trust, **3** = 
 
 | # | Method | Endpoint | Purpose | Phase |
 |---|---|---|---|---|
-| 48 | GET | `/notifications` | My notifications and unread count | 2 |
-| 49 | PATCH | `/notifications/:notificationId/read` | Mark one as read | 2 |
-| 50 | PATCH | `/notifications/read-all` | Mark all as read | 2 |
+| 48 | GET | `/notifications` | My notifications and unread count | 1 |
+| 49 | PATCH | `/notifications/:notificationId/read` | Mark one as read | 1 |
+| 50 | PATCH | `/notifications/read-all` | Mark all as read | 1 |
 | 51 | POST | `/devices` | Register a phone for push notifications | 2 |
 | 52 | DELETE | `/devices/:deviceId` | Stop push notifications on a phone | 2 |
 
@@ -202,6 +202,13 @@ Phase matches the proposal: **1** = MVP, **2** = reliability and trust, **3** = 
 | # | Method | Endpoint | Purpose | Phase |
 |---|---|---|---|---|
 | 54 | GET | `/geocode/reverse` | Turn GPS coordinates into an address | 1 |
+
+### Notification settings
+
+| # | Method | Endpoint | Purpose | Phase |
+|---|---|---|---|---|
+| 57 | PATCH | `/trips/:tripId/notifications` | Mute or unmute a trip, for me | 1 |
+| 58 | GET | `/notifications/unread-count` | My unread total, across every trip | 1 |
 
 ### System
 
@@ -351,7 +358,7 @@ Filter with `?status=active|past|archived`. A trip becomes `past` once its end d
 
 #### GET `/trips/:tripId` → 200
 
-The fields above, plus `currency`, `requirePayerConfirmation`, `myRole`, `myNet`, `members` and the three `latestExpenses`.
+The fields above, plus `currency`, `requirePayerConfirmation`, `myRole`, `myNet`, `muted`, `members` and the three `latestExpenses`. `muted` is the reader's own notification setting for this trip; see endpoint 57.
 
 #### The trip cover
 
@@ -711,34 +718,138 @@ Body: `{ "reason": "..." }`. Marks it `cancelled`, and balances go back to what 
 
 #### GET `/notifications` → 200
 
-Filter with `?unread=true`. The unread total is in `meta.unreadCount`.
+Newest first, with paging. Filter with `?unread=true`. The unread total across
+every trip is in `meta.unreadCount`.
 
 ```json
-[
-  {
-    "id": "6665...01",
-    "type": "confirmation_requested",
-    "message": "Rahul recorded Hotel booking as paid by you. Is this right?",
-    "tripId": "6660...10",
-    "expenseId": "6663...01",
-    "readAt": null,
-    "createdAt": "2026-12-26T04:01:00.000Z"
-  }
-]
+{
+  "success": true,
+  "data": [
+    {
+      "id": "6665...01",
+      "type": "expense_added",
+      "message": "Rahul recorded Hotel booking (INR 5000.00) as paid by you. Is this right?",
+      "tripId": "6660...10",
+      "tripName": "Manali Trip 2026",
+      "actor": { "id": "665f...03", "name": "Rahul" },
+      "expenseId": "6663...01",
+      "settlementId": null,
+      "data": {
+        "description": "Hotel booking",
+        "amount": 500000,
+        "currency": "INR",
+        "share": 100000,
+        "isPayer": true,
+        "needsConfirmation": true,
+        "reason": null,
+        "role": null
+      },
+      "readAt": null,
+      "createdAt": "2026-12-26T04:01:00.000Z"
+    }
+  ],
+  "meta": { "page": 1, "limit": 20, "total": 37, "unreadCount": 4 }
+}
 ```
 
-| Type | Sent to |
-|---|---|
-| `expense_added` | Everyone in the split, except the recorder |
-| `confirmation_requested` | The payer |
-| `expense_confirmed` | The recorder |
-| `expense_disputed` | The recorder, the payer and admins |
-| `expense_edited`, `expense_deleted` | The payer and everyone in the split |
-| `expense_commented` | The recorder and the payer |
-| `settlement_recorded` | The other person in the repayment |
-| `member_joined` | Admins |
+Every notification carries the type, the trip's id **and name**, who did it, and
+the id of the expense or repayment it concerns, so the app can render the line
+and open the right screen without another request. `message` is a ready-made
+sentence; the app may build its own from the fields instead. All money is
+integer paise.
 
-Nobody is notified about their own action.
+`data` fields, all present and `null` or `false` when they do not apply:
+
+| Field | Meaning |
+|---|---|
+| `description`, `amount`, `currency` | The expense, or the repayment's amount |
+| `share` | The **reader's own** share, or `null` when they are not in the split |
+| `isPayer` | The reader is the payer of this expense |
+| `needsConfirmation` | The reader is being asked to confirm it |
+| `reason` | The dispute reason, or why something was deleted or cancelled |
+| `role` | The role the reader was given |
+
+#### Who is notified
+
+| # | Event | Type | Sent to |
+|---|---|---|---|
+| 1 | An expense is added | `expense_added` | **Every member of the trip** |
+| 2 | Its amount, payer or split changes | `expense_edited` | Everyone in the old split or the new one, and the old and new payer |
+| 3 | The payer confirms it | `expense_confirmed` | The person who added it |
+| 4 | It is disputed | `expense_disputed` | The person who added it, and the payer |
+| 5 | Somebody comments on it | `expense_commented` | The person who added it, the payer, and everyone who commented earlier |
+| 6 | It is deleted | `expense_deleted` | Everyone in its split, and the payer |
+| 7 | A repayment is recorded | `settlement_recorded` | The other person in it, or both when somebody else recorded it |
+| 8 | A repayment is cancelled | `settlement_cancelled` | The same people as 7 |
+| 9 | Somebody is added straight to a trip | `member_added` | That person |
+| 10 | Somebody joins by invite | `member_joined` | The trip's admins |
+| 11 | Somebody leaves | `member_left` | The remaining admins |
+| 12 | Somebody is made an admin | `member_promoted` | That person |
+| 13 | Somebody is removed | `member_removed` | That person |
+| 14 | The trip is archived | `trip_archived` | Every member |
+
+Rules that hold for all of them:
+
+- **Nobody is notified about their own action**, even when they are in the
+  split, the payer, or a party to the repayment.
+- **One person gets at most one notification per event**, however many rules
+  match. On a new expense the payer gets a single `expense_added` that also says
+  it is recorded as paid by them, and whether they must confirm it — never two.
+- **Saved in the same transaction as the change**, so one cannot exist without
+  the other, and a retried request — the same `clientId` on an expense or a
+  repayment — does not create a second one.
+- **Only current members are notified.** The one exception is event 13: the
+  person just removed is told, and that notification gives them no access to the
+  trip, which still answers 404 for them.
+- **Only the owner can read or mark one.** Another person's id answers 404.
+
+Nothing is sent for an edit that only touches the description, category, photos
+or place, and nothing is sent when the change itself was refused.
+
+#### Muting a trip
+
+#### PATCH `/trips/:tripId/notifications` → 200
+
+Body: `{ "muted": true }`. Any member may mute a trip **for themselves**; it
+changes nothing for anyone else. `GET /trips/:tripId` reports the reader's own
+setting as `muted`.
+
+```json
+{ "muted": true }
+```
+
+While a trip is muted no notifications are written for that member, apart from
+three the mute cannot silence:
+
+- being removed from the trip (13),
+- a dispute on an expense they added or paid for (4), and
+- an expense waiting for their confirmation (1 and 2).
+
+#### GET `/notifications/unread-count` → 200
+
+One number, across every trip, without loading the list — for the badge on the
+app icon.
+
+```json
+{ "unreadCount": 4 }
+```
+
+#### PATCH `/notifications/:notificationId/read` → 200
+
+Returns the notification with `readAt` set, and the new unread total. Repeating
+it is harmless.
+
+```json
+{ "notification": { "id": "6665...01", "readAt": "2026-12-27T05:00:00.000Z" }, "unreadCount": 3 }
+```
+
+#### PATCH `/notifications/read-all` → 200
+
+```json
+{ "read": 7, "unreadCount": 0 }
+```
+
+`read` counts the ones this call changed.
 
 #### POST `/devices` → 201
 
@@ -775,13 +886,13 @@ Steps 1, 2 and 4 need no paid location service.
 | `sessions` | userId, familyId, refreshTokenHash, usedAt, expiresAt | `refreshTokenHash` unique; `familyId`; `expiresAt` TTL |
 | `loginCodes` | userId, codeHash, attempts, consumedAt, expiresAt | `userId + createdAt`; `expiresAt` TTL |
 | `trips` | name, destination, startDate, endDate, currency, ownerId, requirePayerConfirmation, coverAttachmentId, archivedAt | `ownerId` |
-| `tripMembers` | tripId, userId, role, status (`active`, `left`), joinedAt | `tripId + userId` unique; `userId + status` |
+| `tripMembers` | tripId, userId, role, status (`active`, `left`), joinedAt, muted | `tripId + userId` unique; `userId + status` |
 | `invites` | tripId, code, createdBy, expiresAt, maxUses, uses, revokedAt | `code` unique; `tripId` |
 | `attachments` | tripId, expenseId, coverTripId, uploadedBy, storageKey, mimeType, size, source, capturedAt | `expenseId`; `tripId`; `coverTripId`; `expenseId + coverTripId + updatedAt` |
 | `expenses` | All fields of the expense object. Participants and their shares are embedded. | `tripId + recordedAt`; `addedBy + clientId` unique; `tripId + paidBy`; `tripId + amount + category` |
 | `expenseHistory` | expenseId, actorId, action, changes, reason, createdAt | `expenseId + createdAt` |
 | `settlements` | tripId, from, to, amount, paymentMethod, reference, recordedBy, clientId, status (`recorded`, `cancelled`) | `tripId`; `recordedBy + clientId` unique |
-| `notifications` | userId, type, tripId, expenseId, message, readAt, createdAt | `userId + createdAt` |
+| `notifications` | userId, type, tripId, tripName, actorId, actorName, expenseId, settlementId, message, data, readAt, createdAt | `userId + createdAt`; `userId + readAt` |
 | `devices` | userId, token, platform | `token` unique |
 | `geocodeCache` | key (rounded coordinates), address, createdAt | `key` unique |
 

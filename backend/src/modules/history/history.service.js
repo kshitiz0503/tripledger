@@ -1,4 +1,8 @@
 import mongoose from 'mongoose';
+import { withTransaction } from '../../shared/transaction.js';
+import * as memberService from '../members/member.service.js';
+import { expenseCommentedMessage } from '../notifications/messages.js';
+import * as notificationService from '../notifications/notification.service.js';
 import * as userService from '../users/user.service.js';
 import { ExpenseHistory } from './history.model.js';
 
@@ -35,10 +39,61 @@ export const listForExpense = async ({ expenseId }) => {
   return { entries, usersById: new Map(users.map((user) => [String(user._id), user])) };
 };
 
-/** Endpoint 38. A comment changes nothing on the expense, only its record. */
-export const addComment = async ({ expenseId, actorId, text }) => {
-  const entry = await record({ expenseId, actorId, action: 'commented', comment: text });
-  const actor = await userService.findById(actorId);
+/** Everyone who has already commented, so a conversation keeps its thread. */
+const earlierCommenters = async (expenseId) =>
+  ExpenseHistory.distinct('actorId', { expenseId, action: 'commented' });
+
+/**
+ * Endpoint 38. A comment changes nothing on the expense, only its record, so
+ * there is no version bump — but the comment and its notifications are still
+ * written together.
+ */
+export const addComment = async ({ expense, trip, actorId, text }) => {
+  const [actor, members, commenters] = await Promise.all([
+    userService.findById(actorId),
+    memberService.listMembers({ tripId: expense.tripId }),
+    earlierCommenters(expense._id),
+  ]);
+
+  let pending = [];
+
+  const entry = await withTransaction(async (session) => {
+    const created = await record({
+      expenseId: expense._id,
+      actorId,
+      action: 'commented',
+      comment: text,
+      session,
+    });
+
+    const message = expenseCommentedMessage({
+      actorName: actor.name,
+      description: expense.description,
+    });
+
+    pending = await notificationService.notify({
+      entries: [expense.addedBy, expense.paidBy, ...commenters].map((recipient) => ({
+        userId: recipient,
+        type: 'expense_commented',
+        data: {
+          description: expense.description,
+          amount: expense.amount,
+          currency: expense.currency,
+          isPayer: String(recipient) === String(expense.paidBy),
+        },
+        message,
+      })),
+      actor: { id: actorId, name: actor.name },
+      trip,
+      members,
+      expenseId: expense._id,
+      session,
+    });
+
+    return created;
+  });
+
+  await notificationService.deliverAll(pending);
 
   return { entry, usersById: new Map([[String(actorId), actor]]) };
 };

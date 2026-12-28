@@ -20,6 +20,10 @@ class FakeNotificationRepository implements NotificationRepository {
     ),
   );
 
+  @override
+  Future<int> unreadCount() =>
+      _store.run(() => _mine.where((item) => item.isUnread).length);
+
   void _read(bool Function(AppNotification item) which) {
     final list = _mine;
     for (var i = 0; i < list.length; i++) {

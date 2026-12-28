@@ -5,6 +5,7 @@ import '../../../core/data/data_version.dart';
 import '../../auth/logic/session_controller.dart';
 import '../data/models/app_notification.dart';
 import '../data/notification_repository.dart';
+import 'notification_watcher.dart';
 
 class NotificationsController extends AsyncNotifier<NotificationList> {
   @override
@@ -12,11 +13,19 @@ class NotificationsController extends AsyncNotifier<NotificationList> {
     ref
       ..watch(dataVersionProvider)
       ..watch(myIdProvider);
-    return ref.watch(notificationRepositoryProvider).list();
+    return _load();
   }
 
   NotificationRepository get _repository =>
       ref.read(notificationRepositoryProvider);
+
+  Future<NotificationList> _load() async {
+    final list = await _repository.list();
+    if (ref.mounted) {
+      ref.read(notificationWatcherProvider).saw(list.unreadCount);
+    }
+    return list;
+  }
 
   Future<void> markRead(String id) async {
     await _repository.markRead(id);
@@ -29,7 +38,7 @@ class NotificationsController extends AsyncNotifier<NotificationList> {
   }
 
   Future<void> _reload() async {
-    final list = await _repository.list();
+    final list = await _load();
     if (ref.mounted) state = AsyncData(list);
   }
 }

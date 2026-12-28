@@ -1,6 +1,14 @@
 import mongoose from 'mongoose';
 import { ApiError } from '../../shared/ApiError.js';
 import { securityLogger } from '../../shared/logger.js';
+import { withTransaction } from '../../shared/transaction.js';
+import {
+  memberAddedMessage,
+  memberLeftMessage,
+  memberPromotedMessage,
+  memberRemovedMessage,
+} from '../notifications/messages.js';
+import * as notificationService from '../notifications/notification.service.js';
 import * as userService from '../users/user.service.js';
 import { TripMember } from './member.model.js';
 
@@ -75,14 +83,47 @@ const assertNotLastAdmin = async ({ tripId, member }) => {
   throw ApiError.conflict('A trip needs at least one admin. Make someone else an admin first.');
 };
 
-export const changeRole = async ({ tripId, userId, role, actorId }) => {
+const actorAndMembers = async ({ tripId, actorId }) =>
+  Promise.all([userService.findById(actorId), listMembers({ tripId })]);
+
+const adminsAmong = (members) =>
+  members.filter((member) => member.status === 'active' && member.role === 'admin');
+
+/** Event 12. Only the person promoted is told. */
+export const changeRole = async ({ trip, userId, role, actorId }) => {
+  const tripId = trip._id;
   const member = await findActiveMembership({ tripId, userId });
   if (!member) throw ApiError.notFound('Member');
 
   if (member.role !== role) {
     if (role === 'member') await assertNotLastAdmin({ tripId, member });
-    member.role = role;
-    await member.save();
+
+    const [actor, members] = await actorAndMembers({ tripId, actorId });
+    let pending = [];
+
+    await withTransaction(async (session) => {
+      member.role = role;
+      await member.save({ session });
+
+      if (role === 'admin') {
+        pending = await notificationService.notify({
+          entries: [
+            {
+              userId: member.userId,
+              type: 'member_promoted',
+              data: { role },
+              message: memberPromotedMessage({ actorName: actor.name, tripName: trip.name }),
+            },
+          ],
+          actor: { id: actorId, name: actor.name },
+          trip,
+          members,
+          session,
+        });
+      }
+    });
+
+    await notificationService.deliverAll(pending);
     securityLogger.warn({ tripId: String(tripId), actorId, role }, 'member role changed');
   }
 
@@ -90,7 +131,13 @@ export const changeRole = async ({ tripId, userId, role, actorId }) => {
   return { member, user };
 };
 
-export const removeMember = async ({ tripId, userId, actorId, actorRole }) => {
+/**
+ * Events 11 and 13. Leaving tells the remaining admins; being removed tells only
+ * the person removed, who is no longer a member — `alsoNotify` is what lets that
+ * one notification through, and it grants nothing else.
+ */
+export const removeMember = async ({ trip, userId, actorId, actorRole }) => {
+  const tripId = trip._id;
   const removingSelf = String(userId) === String(actorId);
   if (!removingSelf && actorRole !== 'admin') throw ApiError.forbidden();
 
@@ -99,10 +146,55 @@ export const removeMember = async ({ tripId, userId, actorId, actorRole }) => {
 
   await assertNotLastAdmin({ tripId, member });
 
-  // Soft: past expenses, shares and any unpaid balance stay in the trip.
-  member.status = 'left';
-  await member.save();
+  const [actor, members] = await actorAndMembers({ tripId, actorId });
+  let pending = [];
+
+  await withTransaction(async (session) => {
+    // Soft: past expenses, shares and any unpaid balance stay in the trip.
+    member.status = 'left';
+    await member.save({ session });
+
+    const entries = removingSelf
+      ? adminsAmong(members).map((admin) => ({
+          userId: admin.userId,
+          type: 'member_left',
+          message: memberLeftMessage({ actorName: actor.name, tripName: trip.name }),
+        }))
+      : [
+          {
+            userId: member.userId,
+            type: 'member_removed',
+            // A mute cannot hide being removed from a trip.
+            urgent: true,
+            message: memberRemovedMessage({ actorName: actor.name, tripName: trip.name }),
+          },
+        ];
+
+    pending = await notificationService.notify({
+      entries,
+      actor: { id: actorId, name: actor.name },
+      trip,
+      members,
+      alsoNotify: removingSelf ? [] : [member.userId],
+      session,
+    });
+  });
+
+  await notificationService.deliverAll(pending);
   securityLogger.warn({ tripId: String(tripId), actorId, removingSelf }, 'member removed');
+};
+
+/** Each member mutes a trip for themselves alone. */
+export const setMuted = async ({ tripId, userId, muted }) => {
+  const member = await findActiveMembership({ tripId, userId });
+  if (!member) throw ApiError.notFound('Trip');
+
+  if (member.muted !== muted) {
+    member.muted = muted;
+    await member.save();
+  }
+
+  return member;
 };
 
 /** Reactivates a former member rather than failing on the unique index. */
@@ -119,7 +211,10 @@ export const joinOrRejoin = async ({ tripId, userId, session }) => {
   return existing;
 };
 
-export const addFromContacts = async ({ tripId, actorId, userId }) => {
+/** Event 9. Only the person added is told. */
+export const addFromContacts = async ({ trip, actorId, userId }) => {
+  const tripId = trip._id;
+
   // Endpoint 18 works only for someone the admin has already shared a trip with;
   // anyone else is unknown to them, so it is a 404 and not a 403.
   const contacts = await listContactUserIds({ userId: actorId });
@@ -128,7 +223,31 @@ export const addFromContacts = async ({ tripId, actorId, userId }) => {
   const user = await userService.findById(userId);
   if (!user) throw ApiError.notFound('User');
 
-  const member = await joinOrRejoin({ tripId, userId });
+  const actor = await userService.findById(actorId);
+  let pending = [];
+
+  const member = await withTransaction(async (session) => {
+    const joined = await joinOrRejoin({ tripId, userId, session });
+
+    pending = await notificationService.notify({
+      entries: [
+        {
+          userId,
+          type: 'member_added',
+          message: memberAddedMessage({ actorName: actor.name, tripName: trip.name }),
+        },
+      ],
+      actor: { id: actorId, name: actor.name },
+      trip,
+      // The row written a moment ago is the one that makes them reachable.
+      members: [joined],
+      session,
+    });
+
+    return joined;
+  });
+
+  await notificationService.deliverAll(pending);
   return { member, user };
 };
 

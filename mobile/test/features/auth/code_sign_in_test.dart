@@ -77,6 +77,39 @@ void main() {
       expect(find.text('Welcome back, Kshitiz'), findsOneWidget);
     });
 
+    testWidgets('each digit has its own box', (tester) async {
+      await open(tester);
+      await askForCode(tester, email);
+      List<String> boxes() => [
+        for (final text in tester.widgetList<Text>(
+          find.descendant(
+            of: find.descendant(
+              of: find.byType(CodeField),
+              matching: find.byType(AnimatedContainer),
+            ),
+            matching: find.byType(Text),
+          ),
+        ))
+          text.data!,
+      ];
+      expect(boxes(), ['', '', '', '', '', '']);
+
+      // Tapping any box opens the keyboard, at the next empty box.
+      await tapOn(tester, codeInput);
+      expect(tester.testTextInput.isVisible, isTrue);
+      await tester.enterText(codeInput, '042');
+      await tester.pump();
+      expect(boxes(), ['0', '4', '2', '', '', '']);
+
+      // Deleting, and pasting a code with a space or too many digits.
+      await tester.enterText(codeInput, '04');
+      await tester.pump();
+      expect(boxes(), ['0', '4', '', '', '', '']);
+      await tester.enterText(codeInput, '042 1379');
+      await tester.pump();
+      expect(boxes(), ['0', '4', '2', '1', '3', '7']);
+    });
+
     testWidgets('returns to the page that was asked for', (tester) async {
       await open(tester, route: AppRoutes.privacy);
       await askForCode(tester, email);

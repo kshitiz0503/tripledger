@@ -42,9 +42,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => AuthPage(
-    isBrand: true,
-    icon: Icons.receipt_long,
+  Widget build(BuildContext context) => AuthPage.brand(
     title: 'TripLedger',
     message: AuthStrings.tagline,
     footer: AuthStrings.permissionsNote,

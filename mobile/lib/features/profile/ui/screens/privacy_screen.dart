@@ -42,7 +42,7 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen>
           errorTitle: ProfileStrings.error,
           onRetry: () => ref.invalidate(profileProvider),
           builder: (user) => [
-            if (flags.notifications) ...[
+            if (flags.push) ...[
               const SectionHeader(ProfileStrings.notifications),
               RowGroup(
                 children: [

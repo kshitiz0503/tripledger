@@ -14,7 +14,7 @@ Future<void> main() async {
       // Errors are shown at once, with a button to try again.
       retry: (_, _) => null,
       overrides: await dataSourceOverrides(),
-      child: const TripLedgerApp(),
+      child: const TripLedgerApp(intro: true),
     ),
   );
 }

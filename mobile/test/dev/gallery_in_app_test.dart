@@ -10,7 +10,7 @@ import '../helpers.dart';
 void main() {
   setUpAll(loadAppFonts);
 
-  for (final route in ['/gallery/1/0', '/gallery/1/5', '/gallery/4/0']) {
+  for (final route in ['/gallery/1/0', '/gallery/1/6', '/gallery/4/0']) {
     testWidgets('preview $route opens inside the app', (tester) async {
       setPhone(tester, const Size(390, 844));
       // As when the phone opens the app with this link.

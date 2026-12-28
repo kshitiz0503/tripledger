@@ -5,7 +5,7 @@ Last updated 27 Dec 2026.
 
 ## State
 
-- All nine steps are written. `flutter analyze` reports no issues, and 253 tests
+- All nine steps are written. `flutter analyze` reports no issues, and 290 tests
   pass. Six more run only against a live backend, and pass too.
 - The app is connected to the real backend (`DATA_SOURCE=api`).
 
@@ -49,6 +49,14 @@ not been run on Android. Delivery to a real inbox has not been tested.
   Without this, Gradle downloads another one of several GB.
 - **Android camera:** no camera permission is declared, so the phone's own camera
   app opens without asking.
+- **Notifications:** the app writes its own sentences from the fields, so money
+  looks the same everywhere. `NotificationWatcher` asks for the unread count and
+  reloads the screen when it changes.
+- **Moving skeletons and an opening animation**, as the owner asked, although the
+  design system rules out looping animation. Both stand still when the phone's
+  "reduce motion" setting is on.
+- **No connection:** `AsyncView` shows a note over the content or the skeleton,
+  and tries again every 5 seconds.
 - **Offline queue** holds new expenses and edits. With the API it is a JSON
   file and a photo folder for each user, not a database: it is a short list.
 - **Create trip:** the invite link is made after the trip exists, on its own
@@ -63,8 +71,7 @@ not been run on Android. Delivery to a real inbox has not been tested.
 
 ## Known problems
 
-- Push notifications: the setting is saved, but nothing registers the phone.
-- The map uses the public OpenStreetMap server. Choose a provider before release.
-- The app icon and launch screen are still Flutter's.
+- Notifications arrive only while the app is open, within 30 seconds, or when it is
+  opened again. Push messages are not built, so their setting is hidden.
 - On Android, a photo is lost if the system closes the app while the camera is
   open.

@@ -8,6 +8,9 @@ const tripMemberSchema = new mongoose.Schema(
     role: { type: String, enum: MEMBER_ROLES, required: true, default: 'member' },
     status: { type: String, enum: MEMBER_STATUSES, required: true, default: 'active' },
     joinedAt: { type: Date, required: true, default: Date.now },
+    // Per member, per trip. While true this person is skipped when
+    // notifications are written, apart from the few the mute cannot silence.
+    muted: { type: Boolean, required: true, default: false },
   },
   { timestamps: true, versionKey: false, collection: 'tripMembers' },
 );

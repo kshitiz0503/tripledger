@@ -20,6 +20,23 @@ export const HISTORY_ACTIONS = [
 export const TRIP_STATUSES = ['active', 'past', 'archived'];
 export const DISPUTE_REASONS = ['wrong_amount', 'not_payer', 'duplicate', 'other'];
 
+export const NOTIFICATION_TYPES = [
+  'expense_added',
+  'expense_edited',
+  'expense_confirmed',
+  'expense_disputed',
+  'expense_commented',
+  'expense_deleted',
+  'settlement_recorded',
+  'settlement_cancelled',
+  'member_added',
+  'member_joined',
+  'member_left',
+  'member_promoted',
+  'member_removed',
+  'trip_archived',
+];
+
 export const ALLOWED_IMAGE_FORMATS = ['jpeg', 'png', 'webp'];
 export const IMAGE_FORMAT_MIME = {
   jpeg: 'image/jpeg',

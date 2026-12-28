@@ -7,6 +7,7 @@ import {
   addMemberSchema,
   changeRoleSchema,
   listMembersSchema,
+  muteTripSchema,
   removeMemberSchema,
 } from './member.validation.js';
 
@@ -37,6 +38,16 @@ memberRoutes.patch(
   validate(changeRoleSchema),
   tripAccess({ role: 'admin' }),
   controller.changeRole,
+);
+
+// Endpoint 57 — each member mutes the trip for themselves, so any member may
+// call it and no role check applies.
+memberRoutes.patch(
+  '/trips/:tripId/notifications',
+  authenticate,
+  validate(muteTripSchema),
+  tripAccess(),
+  controller.setMuted,
 );
 
 // Endpoint 20 — members may remove themselves, so the role check is in the service.

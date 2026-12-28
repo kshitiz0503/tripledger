@@ -14,17 +14,17 @@ class FeatureFlags {
     this.detailedPrivacySwitches = false,
     this.declineInvite = false,
     this.deleteAccount = false,
+    this.push = false,
     this.passwordReset = true,
     this.history = true,
     this.notifications = true,
     this.reportExport = true,
   });
 
-  /// The backend as of 27 Dec 2026. Remove a line when its endpoint is built.
+  /// The backend as of 28 Dec 2026. Remove a line when its endpoint is built.
   const FeatureFlags.currentApi()
     : this(
         passwordReset: false, // 5, 6
-        notifications: false, // 48 to 52
         reportExport: false, // 46
       );
 
@@ -37,6 +37,7 @@ class FeatureFlags {
         detailedPrivacySwitches: true,
         declineInvite: true,
         deleteAccount: true,
+        push: true,
       );
 
   final bool emailVerification;
@@ -49,10 +50,15 @@ class FeatureFlags {
   final bool declineInvite;
   final bool deleteAccount;
 
+  /// Messages while the app is closed. Needs Firebase and endpoints 51 and 52.
+  final bool push;
+
   final bool passwordReset;
 
   /// Change history and comments.
   final bool history;
+
+  /// The list inside the app, its count, and muting a trip.
   final bool notifications;
   final bool reportExport;
 }

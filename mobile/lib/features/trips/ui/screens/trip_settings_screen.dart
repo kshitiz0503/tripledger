@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/routes.dart';
+import '../../../../core/config/feature_flags.dart';
 import '../../../../core/dates/date_format.dart';
 import '../../../../core/theme/app_text.dart';
 import '../../../../core/theme/app_tokens.dart';
@@ -71,6 +72,9 @@ class TripSettingsScreen extends ConsumerWidget {
                 ),
               ],
             ),
+            if (!trip.isArchived &&
+                ref.watch(featureFlagsProvider).notifications)
+              _Mute(trip),
             _TripEnd(trip),
           ],
         ),
@@ -191,6 +195,44 @@ class _TripCoverState extends ConsumerState<_TripCover> with SubmitState {
           : () => submit(() => actions.removeCover(trip.id)),
     );
   }
+}
+
+/// Saved as soon as it is changed.
+class _Mute extends ConsumerStatefulWidget {
+  const _Mute(this.trip);
+
+  final TripDetail trip;
+
+  @override
+  ConsumerState<_Mute> createState() => _MuteState();
+}
+
+class _MuteState extends ConsumerState<_Mute> with SubmitState {
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: AppSpace.sm,
+    children: [
+      RowGroup(
+        children: [
+          SwitchRow(
+            icon: Icons.notifications_off_outlined,
+            title: TripStrings.muteTitle,
+            subtitle: TripStrings.muteMessage,
+            value: widget.trip.muted,
+            onChanged: submitting
+                ? null
+                : (muted) => submit(
+                    () => ref
+                        .read(tripActionsProvider)
+                        .setMuted(widget.trip.id, muted: muted),
+                  ),
+          ),
+        ],
+      ),
+      if (formError() case final error?) InfoBanner.error(error),
+    ],
+  );
 }
 
 class _ReadOnlyTrip extends StatelessWidget {

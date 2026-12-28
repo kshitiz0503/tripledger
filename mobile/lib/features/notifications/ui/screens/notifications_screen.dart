@@ -40,10 +40,19 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
       // Opening matters more than the read mark, so a failure is ignored.
       _controller.markRead(item.id).onError<AppException>((_, _) {}).ignore();
     }
-    if (item.expenseId case final id?) {
-      await router.push(AppRoutes.expense(id));
-    } else {
-      router.go(AppRoutes.trip(item.tripId));
+    switch (item.type) {
+      // The trip can no longer be opened.
+      case NotificationType.memberRemoved:
+        break;
+      case NotificationType.settlementRecorded ||
+          NotificationType.settlementCancelled:
+        await router.push(AppRoutes.repayments(item.tripId));
+      case NotificationType.expenseDeleted:
+        router.go(AppRoutes.trip(item.tripId));
+      case _ when item.expenseId != null:
+        await router.push(AppRoutes.expense(item.expenseId!));
+      case _:
+        router.go(AppRoutes.trip(item.tripId));
     }
   }
 
@@ -96,7 +105,7 @@ class _NotificationCard extends ConsumerWidget {
   final VoidCallback onTap;
 
   (IconData, Color fill, Color ink) _look(AppColors c) => switch (item.type) {
-    NotificationType.confirmationRequested => (
+    _ when item.data.needsConfirmation => (
       Icons.schedule,
       AppColors.pendingContainer,
       AppColors.onPendingContainer,
@@ -112,13 +121,33 @@ class _NotificationCard extends ConsumerWidget {
       AppColors.disputedContainer,
       AppColors.onDisputedContainer,
     ),
-    NotificationType.memberJoined => (
+    NotificationType.memberAdded || NotificationType.memberJoined => (
       Icons.person_add_outlined,
       c.surfaceHigh,
       c.onSurface,
     ),
     NotificationType.expenseCommented => (
       Icons.chat_bubble_outline,
+      c.surfaceHigh,
+      c.onSurface,
+    ),
+    NotificationType.memberPromoted => (
+      Icons.manage_accounts_outlined,
+      c.surfaceHigh,
+      c.onSurface,
+    ),
+    NotificationType.memberLeft || NotificationType.memberRemoved => (
+      Icons.person_remove_outlined,
+      c.surfaceHigh,
+      c.onSurface,
+    ),
+    NotificationType.settlementCancelled => (
+      Icons.undo,
+      c.surfaceHigh,
+      c.onSurface,
+    ),
+    NotificationType.tripArchived => (
+      Icons.archive_outlined,
       c.surfaceHigh,
       c.onSurface,
     ),
@@ -150,15 +179,16 @@ class _NotificationCard extends ConsumerWidget {
                 spacing: AppSpace.xs,
                 children: [
                   Text(
-                    NotificationStrings.titleOf(item.type),
+                    NotificationStrings.titleOf(item),
                     style: AppText.labelLg,
                   ),
                   Text(
-                    item.message,
+                    NotificationStrings.messageOf(item),
                     style: AppText.bodySm.copyWith(color: c.onSurfaceVariant),
                   ),
                   Text(
-                    AppDates.ago(item.createdAt, ref.watch(clockProvider)()),
+                    '${item.tripName} · '
+                    '${AppDates.ago(item.createdAt, ref.watch(clockProvider)())}',
                     style: AppText.monoSm,
                   ),
                   if (item.isUnread && context.isLargeText) _newBadge,

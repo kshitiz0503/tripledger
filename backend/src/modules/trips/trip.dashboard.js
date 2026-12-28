@@ -63,6 +63,7 @@ export const buildDetail = async ({ trip, membership }) => {
     members,
     myRole: membership.role,
     myNet: mine?.net ?? 0,
+    muted: membership.muted === true,
     latestExpenses: latest.map((expense) => presentExpense(expense, lookups)),
     cover: covers.get(String(trip.coverAttachmentId)) ?? null,
   };

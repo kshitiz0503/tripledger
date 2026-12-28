@@ -61,6 +61,7 @@ TripDetail _$TripDetailFromJson(Map<String, dynamic> json) => TripDetail(
   latestExpenses: (json['latestExpenses'] as List<dynamic>)
       .map((e) => Expense.fromJson(e as Map<String, dynamic>))
       .toList(),
+  muted: json['muted'] as bool? ?? false,
   cover: json['cover'] == null
       ? null
       : CoverPhoto.fromJson(json['cover'] as Map<String, dynamic>),
@@ -84,6 +85,7 @@ Map<String, dynamic> _$TripDetailToJson(TripDetail instance) =>
       'myNet': instance.myNet,
       'members': instance.members.map((e) => e.toJson()).toList(),
       'latestExpenses': instance.latestExpenses.map((e) => e.toJson()).toList(),
+      'muted': instance.muted,
     };
 
 const _$MemberRoleEnumMap = {

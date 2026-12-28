@@ -13,6 +13,9 @@ abstract interface class TripRepository {
   Future<void> setCover(String tripId, String? attachmentId);
   Future<void> archive(String tripId);
 
+  /// For me only.
+  Future<void> setMuted(String tripId, {required bool muted});
+
   /// Recent expenses across all my trips.
   Future<List<Expense>> activity();
 }

@@ -87,6 +87,13 @@ List<Scenario> loadStates(
     setUp: setUp,
     mode: FakeMode.failing,
   ),
+  Scenario(
+    '$name: no internet',
+    route,
+    openTrip: openTrip,
+    setUp: setUp,
+    mode: FakeMode.offline,
+  ),
 ];
 
 final scenarioGroups = [

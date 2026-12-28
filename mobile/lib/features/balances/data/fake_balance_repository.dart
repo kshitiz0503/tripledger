@@ -1,5 +1,4 @@
 import '../../../core/errors/app_exception.dart';
-import '../../../core/money/money_format.dart';
 import '../../../dev/fake_store.dart';
 import '../../expenses/data/models/expense.dart';
 import '../../notifications/data/models/app_notification.dart';
@@ -75,14 +74,7 @@ class FakeBalanceRepository implements BalanceRepository {
         _store.addSettlement(tripId, settlement);
         _store.settlementClientIds['${_store.me}/${input.clientId}'] =
             settlement.id;
-        _store.notify(
-          [input.from, input.to],
-          NotificationType.settlementRecorded,
-          '${settlement.recordedBy.name} recorded a repayment of '
-          '${formatPaise(input.amount)} from ${settlement.from.name} to '
-          '${settlement.to.name}',
-          tripId: tripId,
-        );
+        _notify(tripId, settlement, NotificationType.settlementRecorded);
         return settlement;
       });
 
@@ -104,5 +96,19 @@ class FakeBalanceRepository implements BalanceRepository {
           );
         }
         _store.settlements[settlementId] = settlement.cancelled(reason.trim());
+        _notify(
+          _store.settlementTrips[settlementId]!,
+          settlement,
+          NotificationType.settlementCancelled,
+        );
       });
+
+  void _notify(String tripId, Settlement settlement, NotificationType type) =>
+      _store.notify(
+        [settlement.from.id, settlement.to.id],
+        type,
+        tripId: tripId,
+        settlementId: settlement.id,
+        data: (_) => NotificationData(amount: settlement.amount),
+      );
 }

@@ -17,3 +17,8 @@ export const changeRoleSchema = {
 };
 
 export const removeMemberSchema = { params: memberParams };
+
+export const muteTripSchema = {
+  params: tripIdParams,
+  body: z.object({ muted: z.boolean() }).strict(),
+};

@@ -24,6 +24,7 @@ disagree, `API.md` wins.
 | Expenses               | 30, 31, 32, 33, 34, **36**, **37**, **38**, **39** |
 | Balances & settlements | 40, 41, 42, 43, 44                                 |
 | Reports                | 45                                                 |
+| Notifications          | **48**, **49**, **50**, **57**, **58**             |
 | Location               | 54                                                 |
 
 Endpoints **36** (confirm), **37** (dispute), **38** (comments) and **39**
@@ -223,7 +224,8 @@ src/
 │                expenseAccess, validate, rateLimit, upload, errorHandler
 ├── modules/     auth, users, trips, members, invites, attachments,
 │                expenses, history, balances, settlements, reports, geocode, health
-├── providers/   storage/ (local), geocoder/ (nominatim), email/ (file, smtp)
+├── providers/   storage/ (local), geocoder/ (nominatim), email/ (file, smtp),
+│                push/ (none)
 └── shared/      ApiError, respond, paginate, transaction, money, crypto,
                  logger, schemas
 ```
@@ -292,6 +294,27 @@ all three are `select: false` on their models as well.
   02:00 in India falls under the previous day. `shared/timezone.js` does the
   conversion with `Intl` alone, correcting the offset twice so daylight-saving
   boundaries land correctly.
+- **Notifications are rows, not pushes.** They are saved in the same transaction
+  as the change they describe, which is why `notify` takes the caller's
+  `session`. The push provider is only a second delivery route on top, it runs
+  _after_ the transaction commits, and a failure there is logged rather than
+  thrown — the notification is already stored and endpoint 48 will show it.
+  `PUSH_DRIVER=none` does not mean notifications are off.
+- **The order of the entries handed to `notify` matters.** It keeps the first
+  entry per recipient and drops the rest, which is how one person ends up with
+  one notification per event however many rules match. `expenseEntries` lists
+  the payer first on purpose, because that entry carries the extra facts.
+- **`notify` takes the trip's members, it does not look them up.** That is what
+  keeps the notifications module a leaf: the member service raises events of its
+  own, so the two cannot import each other. The same list carries each member's
+  `muted` flag and `status`, which is how muting and the current-members-only
+  rule are applied in one place.
+- **`urgent` is the only way past a mute**, and `alsoNotify` the only way to
+  reach somebody who is no longer a member. Both exist for the handful of
+  exceptions in API.md §3.8; neither grants any access to the trip.
+- **What the app shows is copied onto the notification**, not joined on read —
+  trip name, who acted, the description and the amount. That is why one about a
+  deleted expense still reads correctly.
 - **A sign-in code is only as safe as its limits.** Six digits is a million
   guesses, which is acceptable _because_ a code dies after five wrong attempts
   and after ten minutes, and because two rate limiters sit in front of the
@@ -306,9 +329,10 @@ all three are `select: false` on their models as well.
 ## Tests
 
 ```
-tests/          boot, system, auth, users, trips, members, invites, attachments,
-                expenses, confirmDispute, history, archived, geocode, balances,
-                journey, rateLimitKey, mongoSafety
+tests/          boot, system, auth, loginOtp, users, trips, members, invites,
+                attachments, cover, expenses, confirmDispute, history,
+                notifications, archived, geocode, balances, journey,
+                rateLimitKey, mongoSafety
 src/**/*.test.js  split, balance + plan, EXIF reader, time zones, logger redaction
 ```
 

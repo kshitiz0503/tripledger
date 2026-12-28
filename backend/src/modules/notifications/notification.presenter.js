@@ -1,0 +1,22 @@
+export const presentNotification = (notification) => ({
+  id: notification._id.toString(),
+  type: notification.type,
+  message: notification.message,
+  tripId: notification.tripId.toString(),
+  tripName: notification.tripName,
+  actor: { id: notification.actorId.toString(), name: notification.actorName },
+  expenseId: notification.expenseId ? notification.expenseId.toString() : null,
+  settlementId: notification.settlementId ? notification.settlementId.toString() : null,
+  data: {
+    description: notification.data?.description ?? null,
+    amount: notification.data?.amount ?? null,
+    currency: notification.data?.currency ?? null,
+    share: notification.data?.share ?? null,
+    isPayer: notification.data?.isPayer ?? false,
+    needsConfirmation: notification.data?.needsConfirmation ?? false,
+    reason: notification.data?.reason ?? null,
+    role: notification.data?.role ?? null,
+  },
+  readAt: notification.readAt ? notification.readAt.toISOString() : null,
+  createdAt: notification.createdAt.toISOString(),
+});

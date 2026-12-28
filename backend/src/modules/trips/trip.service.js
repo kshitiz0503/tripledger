@@ -2,6 +2,9 @@ import mongoose from 'mongoose';
 import { ApiError } from '../../shared/ApiError.js';
 import { withTransaction } from '../../shared/transaction.js';
 import * as memberService from '../members/member.service.js';
+import { tripArchivedMessage } from '../notifications/messages.js';
+import * as notificationService from '../notifications/notification.service.js';
+import * as userService from '../users/user.service.js';
 import { Trip } from './trip.model.js';
 
 const todayUtc = () => new Date().toISOString().slice(0, 10);
@@ -95,8 +98,33 @@ export const setCoverAttachment = async ({ trip, attachmentId, session }) => {
   return trip;
 };
 
-/** `tripAccess` has already refused an archived trip, so this only ever runs once. */
-export const archive = async (trip) => {
-  trip.archivedAt = new Date();
-  await trip.save();
+/**
+ * Event 14. `tripAccess` has already refused an archived trip, so this only ever
+ * runs once, and every member is told.
+ */
+export const archive = async ({ trip, actorId }) => {
+  const [actor, members] = await Promise.all([
+    userService.findById(actorId),
+    memberService.listMembers({ tripId: trip._id }),
+  ]);
+  let pending = [];
+
+  await withTransaction(async (session) => {
+    trip.archivedAt = new Date();
+    await trip.save({ session });
+
+    pending = await notificationService.notify({
+      entries: members.map((member) => ({
+        userId: member.userId,
+        type: 'trip_archived',
+        message: tripArchivedMessage({ actorName: actor.name, tripName: trip.name }),
+      })),
+      actor: { id: actorId, name: actor.name },
+      trip,
+      members,
+      session,
+    });
+  });
+
+  await notificationService.deliverAll(pending);
 };

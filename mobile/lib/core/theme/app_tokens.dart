@@ -27,6 +27,7 @@ abstract final class AppSize {
   static const double thumbnail = 44;
   static const double avatarSm = 28;
   static const double avatarMd = 36;
+  static const double logo = 44;
   static const double statePanelIcon = 56;
   static const double iconSm = 14;
   static const double iconMd = 20;
